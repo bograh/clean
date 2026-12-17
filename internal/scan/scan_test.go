@@ -68,11 +68,13 @@ func TestScanProjects(t *testing.T) {
 		rel, _ := filepath.Rel(root, it.Label)
 		got[string(it.Category)+" "+filepath.ToSlash(rel)] = it.Size
 	}
+	// Sizes are allocated blocks: every small test file occupies one block.
+	blk := blockSize(t)
 	want := map[string]int64{
-		"node_modules web/node_modules": 1500,
-		"js_build web/.next":            300,
-		"rust_target crate/target":      2000,
-		"python py/**/__pycache__":      100,
+		"node_modules web/node_modules": 2 * blk,
+		"js_build web/.next":            1 * blk,
+		"rust_target crate/target":      1 * blk,
+		"python py/**/__pycache__":      2 * blk,
 	}
 	if len(got) != len(want) {
 		keys := make([]string, 0, len(got))
@@ -103,6 +105,37 @@ func TestScanProjects(t *testing.T) {
 	}
 	if !exists(filepath.Join(root, "py/pyproject.toml")) {
 		t.Error("project file was removed")
+	}
+}
+
+// blockSize is the space one small file occupies on the test filesystem.
+func blockSize(t *testing.T) int64 {
+	t.Helper()
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "f"), 1)
+	return dirSize(context.Background(), dir)
+}
+
+func TestDirSizeHardlinks(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "store/pkg.js"), 10000)
+	write(t, filepath.Join(root, "own/own.js"), 10)
+	if err := os.Link(filepath.Join(root, "store/pkg.js"), filepath.Join(root, "own/linked.js")); err != nil {
+		t.Skip("hardlinks not supported:", err)
+	}
+	ctx := context.Background()
+	blk := blockSize(t)
+	pkg := dirSize(ctx, filepath.Join(root, "store")) // still has 2 links, one elsewhere: frees nothing
+	own := dirSize(ctx, filepath.Join(root, "own"))
+	all := dirSize(ctx, root)
+	if pkg != 0 {
+		t.Errorf("store alone = %d, want 0 (its file is still linked from own/)", pkg)
+	}
+	if own != blk {
+		t.Errorf("own = %d, want %d (only its unshared file)", own, blk)
+	}
+	if want := own + 3*blk; all != want { // 10000 bytes = 3 blocks, counted once
+		t.Errorf("root = %d, want %d", all, want)
 	}
 }
 

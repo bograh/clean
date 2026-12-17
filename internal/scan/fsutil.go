@@ -12,6 +12,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/bograh/clean/internal/disk"
 )
 
 // sizeSem bounds the goroutines used to measure directories across all
@@ -19,13 +21,24 @@ import (
 // benefits from more parallelism than there are CPUs.
 var sizeSem = make(chan struct{}, max(8, runtime.NumCPU()*4))
 
-// dirSize returns the total apparent size of regular files below path,
-// walking subdirectories in parallel. Symlinks are not followed.
+// dirSize returns the disk space that deleting path would free: allocated
+// blocks rather than apparent sizes, so sparse and small files are counted
+// as the filesystem stores them. A hardlinked file only counts if all of its
+// links are inside path; otherwise deleting path frees nothing (pnpm's
+// node_modules link into a shared store, for example). Subdirectories are
+// walked in parallel and symlinks are not followed.
 func dirSize(ctx context.Context, path string) int64 {
+	type inode struct{ dev, ino uint64 }
+	type linked struct {
+		bytes       int64
+		seen, links uint64
+	}
 	var (
-		total atomic.Int64
-		wg    sync.WaitGroup
-		walk  func(dir string)
+		total  atomic.Int64
+		wg     sync.WaitGroup
+		mu     sync.Mutex
+		shared = map[inode]*linked{}
+		walk   func(dir string)
 	)
 	walk = func(dir string) {
 		defer wg.Done()
@@ -53,15 +66,34 @@ func dirSize(ctx context.Context, path string) int64 {
 					walk(sub)
 				}
 			case e.Type().IsRegular():
-				if info, err := e.Info(); err == nil {
-					total.Add(info.Size())
+				info, err := e.Info()
+				if err != nil {
+					continue
 				}
+				u := disk.Usage(info)
+				if u.Links <= 1 {
+					total.Add(u.Bytes)
+					continue
+				}
+				mu.Lock()
+				l := shared[inode{u.Dev, u.Ino}]
+				if l == nil {
+					l = &linked{bytes: u.Bytes, links: u.Links}
+					shared[inode{u.Dev, u.Ino}] = l
+				}
+				l.seen++
+				mu.Unlock()
 			}
 		}
 	}
 	wg.Add(1)
 	walk(path)
 	wg.Wait()
+	for _, l := range shared {
+		if l.seen >= l.links {
+			total.Add(l.bytes)
+		}
+	}
 	return total.Load()
 }
 

@@ -52,11 +52,12 @@ func TestIgnoredBuildOutput(t *testing.T) {
 		rel, _ := filepath.Rel(root, it.Label)
 		got[string(it.Category)+" "+filepath.ToSlash(rel)] = it.Size
 	}
+	blk := blockSize(t)
 	want := map[string]int64{
-		"build_output app/dist":               150,
-		"build_output app/out":                40,
-		"build_output app/.venv":              20,
-		"node_modules app/build/node_modules": 70,
+		"build_output app/dist":               2 * blk, // bundle.js + the node_modules inside it
+		"build_output app/out":                1 * blk,
+		"build_output app/.venv":              1 * blk,
+		"node_modules app/build/node_modules": 1 * blk,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %v\nwant %v", got, want)
