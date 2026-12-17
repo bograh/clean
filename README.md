@@ -24,7 +24,11 @@ go install github.com/bograh/clean@latest   # from GitHub
 go install .                                # from a local checkout
 ```
 
-This puts a `clean` binary in `$GOBIN` (default `~/go/bin`); make sure that
+Or download a pre-built binary for Linux, macOS or Windows (amd64/arm64) from
+[Releases](https://github.com/bograh/clean/releases), extract it, and put
+`clean` somewhere on your `PATH`.
+
+`go install` puts a `clean` binary in `$GOBIN` (default `~/go/bin`); make sure that
 directory is on your `PATH`.
 
 ## Usage
@@ -43,3 +47,12 @@ Keys: `↑/↓` move · `space` select (on a group header: whole group) · `→/
 The project search skips hidden directories, virtualenvs, `vendor/`, global
 cache locations, and on WSL the mounted Windows drives under `/mnt`. Pass
 `/mnt/c/...` as a root explicitly to scan those.
+
+## Releasing
+
+Push a `v*` tag and GitHub Actions runs GoReleaser to build binaries and
+publish a GitHub release:
+
+```sh
+git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0
+```
