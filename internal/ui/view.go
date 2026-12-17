@@ -10,7 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"ograh.dev/internal/scan"
+	"github.com/bograh/clean/internal/scan"
 )
 
 var (

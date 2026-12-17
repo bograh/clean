@@ -9,8 +9,8 @@ import (
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
 
-	"ograh.dev/internal/scan"
-	"ograh.dev/internal/sysinfo"
+	"github.com/bograh/clean/internal/scan"
+	"github.com/bograh/clean/internal/sysinfo"
 )
 
 // Config is what the UI needs to run.

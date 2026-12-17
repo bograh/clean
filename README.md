@@ -17,15 +17,24 @@ It detects your OS (Linux, macOS, Windows, and WSL) and scans for:
 Nothing is selected by default. Running containers and volumes are flagged `!`
 because deleting them loses state, and the confirmation screen lists each one.
 
+## Install
+
+```sh
+go install github.com/bograh/clean@latest   # from GitHub
+go install .                                # from a local checkout
+```
+
+This puts a `clean` binary in `$GOBIN` (default `~/go/bin`); make sure that
+directory is on your `PATH`.
+
 ## Usage
 
 ```sh
-go build -o clean .
-./clean                    # scan your home directory
-./clean ~/Code ~/work      # scan specific roots
-./clean --dry-run          # walk through the UI without deleting anything
-./clean --list             # print results and exit (no TUI)
-./clean --depth 6          # limit search depth (default 12, 0 = unlimited)
+clean                    # scan your home directory
+clean ~/Code ~/work      # scan specific roots
+clean --dry-run          # walk through the UI without deleting anything
+clean --list             # print results and exit (no TUI)
+clean --depth 6          # limit search depth (default 12, 0 = unlimited)
 ```
 
 Keys: `↑/↓` move · `space` select (on a group header: whole group) · `→/←` expand/collapse ·

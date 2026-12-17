@@ -1,4 +1,4 @@
-module ograh.dev
+module github.com/bograh/clean
 
 go 1.26.8
 

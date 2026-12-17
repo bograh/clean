@@ -16,9 +16,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"ograh.dev/internal/scan"
-	"ograh.dev/internal/sysinfo"
-	"ograh.dev/internal/ui"
+	"github.com/bograh/clean/internal/scan"
+	"github.com/bograh/clean/internal/sysinfo"
+	"github.com/bograh/clean/internal/ui"
 )
 
 type rootsFlag []string
