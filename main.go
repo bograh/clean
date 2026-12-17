@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"text/tabwriter"
@@ -20,6 +21,21 @@ import (
 	"github.com/bograh/clean/internal/sysinfo"
 	"github.com/bograh/clean/internal/ui"
 )
+
+// version is set at release build time via -ldflags "-X main.version=...".
+var version = ""
+
+// buildVersion reports the release version, falling back to the module
+// version recorded by `go install module@version`.
+func buildVersion() string {
+	if version != "" {
+		return version
+	}
+	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
+		return bi.Main.Version
+	}
+	return "dev"
+}
 
 type rootsFlag []string
 
@@ -39,11 +55,16 @@ func main() {
 	depth := flag.Int("depth", 12, "maximum directory depth to search below each root (0 = unlimited)")
 	dryRun := flag.Bool("dry-run", false, "go through the motions without deleting anything")
 	list := flag.Bool("list", false, "print what would be cleaned and exit (no TUI)")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "Usage: clean [flags] [root ...]\n\nFind and remove developer junk: node_modules, build output, caches and unused Docker resources.\n\nFlags:\n")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("clean", buildVersion())
+		return
+	}
 	roots = append(roots, flag.Args()...)
 
 	sys := sysinfo.Detect()
