@@ -17,9 +17,11 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/bograh/clean/internal/disk"
 	"github.com/bograh/clean/internal/scan"
 	"github.com/bograh/clean/internal/sysinfo"
 	"github.com/bograh/clean/internal/ui"
+	"github.com/bograh/clean/internal/wsl"
 )
 
 // version is set at release build time via -ldflags "-X main.version=...".
@@ -137,6 +139,28 @@ func printList(sys sysinfo.Info, opts scan.Options) {
 	}
 	tw.Flush()
 	fmt.Printf("\nTotal reclaimable: %s in %d items\n", scan.HumanSize(total), len(items))
+
+	if sp, err := disk.SpaceOf(sys.Home); err == nil {
+		fmt.Printf("Free space:        %s of %s\n", scan.HumanSize(int64(sp.Free)), scan.HumanSize(int64(sp.Total)))
+	}
+	if wsl.Available() {
+		if d, err := wsl.Inspect(ctx); err != nil {
+			fmt.Fprintf(os.Stderr, "wsl: %v\n", err)
+		} else {
+			sparse := "off"
+			if d.Sparse {
+				sparse = "on"
+			}
+			fmt.Printf("WSL disk file:     %s on Windows, %s used by Linux, %s reclaimable (sparse %s)\n",
+				scan.HumanSize(d.FileSize), scan.HumanSize(d.LinuxUsed), scan.HumanSize(d.Reclaimable()), sparse)
+			if d.Reclaimable() >= 1e9 {
+				fmt.Println("  To give it back to Windows, run in PowerShell (shuts WSL down):")
+				for _, c := range wsl.ReclaimCommands(d) {
+					fmt.Println("    " + c)
+				}
+			}
+		}
+	}
 }
 
 func fatal(msg string) {

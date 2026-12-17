@@ -11,6 +11,7 @@ import (
 
 	"github.com/bograh/clean/internal/scan"
 	"github.com/bograh/clean/internal/sysinfo"
+	"github.com/bograh/clean/internal/wsl"
 )
 
 // Config is what the UI needs to run.
@@ -28,6 +29,7 @@ const (
 	phaseConfirm
 	phaseDeleting
 	phaseDone
+	phaseWSL
 )
 
 type entry struct {
@@ -115,6 +117,19 @@ type Model struct {
 	delDone  int
 	freed    int64
 	failures []failure
+
+	// disk space, measured right before and after deleting
+	spaceNow    []fsSpace
+	spaceBefore []fsSpace
+	spaceAfter  []fsSpace
+
+	// WSL virtual disk (nil outside WSL or until inspected)
+	wslDisk    *wsl.Disk
+	wslErr     error
+	wslLoading bool
+	wslReturn  phase // phase to go back to from the WSL screen
+	wslNote    string
+	wslNoteErr bool
 }
 
 type failure struct {
@@ -137,7 +152,7 @@ func New(cfg Config) *Model {
 }
 
 func (m *Model) Init() tea.Cmd {
-	return tea.Batch(m.startScan(), m.spinner.Tick)
+	return tea.Batch(m.startScan(), m.spinner.Tick, m.inspectWSL())
 }
 
 func (m *Model) startScan() tea.Cmd {
@@ -181,6 +196,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.results = append(m.results, msg.items...)
 		if m.allScanned() {
 			m.scanTook = time.Since(m.started)
+			m.spaceNow = m.measureSpace()
 			m.buildGroups()
 			m.phase = phaseBrowse
 		}
@@ -202,8 +218,28 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.delDone == m.delTotal {
 			m.phase = phaseDone
+			m.spaceAfter = m.measureSpace()
+			m.spaceNow = m.spaceAfter
+			return m, m.inspectWSL() // has the disk file shrunk? (only if sparse)
 		}
 		return m, nil
+
+	case wslMsg:
+		m.wslLoading = false
+		if msg.err != nil {
+			m.wslErr = msg.err
+		} else {
+			m.wslDisk, m.wslErr = &msg.disk, nil
+		}
+		m.clampScroll() // the WSL hint line changes the list height
+		return m, nil
+
+	case wslActionMsg:
+		m.wslNote, m.wslNoteErr = msg.note, msg.err != nil
+		if msg.err != nil {
+			m.wslNote = msg.err.Error()
+		}
+		return m, m.inspectWSL()
 
 	case tea.KeyPressMsg:
 		return m.handleKey(msg)
@@ -319,12 +355,21 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case phaseDeleting:
 		// Deletions run to completion; ctrl+c above aborts.
 
+	case phaseWSL:
+		return m.wslKey(key)
+
 	case phaseDone:
 		switch key {
 		case "q", "esc":
 			return m, tea.Quit
 		case "r":
 			return m, m.startScan()
+		case "w":
+			if wsl.Available() {
+				return m, m.openWSL()
+			}
+			m.phase = phaseBrowse
+			m.clampScroll()
 		default:
 			m.phase = phaseBrowse
 			m.clampScroll()
@@ -399,6 +444,10 @@ func (m *Model) browseKey(key string) (tea.Model, tea.Cmd) {
 		m.cursor = m.headerRow(cur.group)
 	case "r":
 		return m, m.startScan()
+	case "w":
+		if wsl.Available() {
+			return m, m.openWSL()
+		}
 	case "enter", "d":
 		if n, _ := m.selection(); n > 0 {
 			m.phase = phaseConfirm
@@ -440,6 +489,7 @@ func (m *Model) startDelete() tea.Cmd {
 	entries := m.selectedEntries()
 	m.phase = phaseDeleting
 	m.delTotal, m.delDone, m.freed, m.failures = len(entries), 0, 0, nil
+	m.spaceBefore, m.spaceAfter = m.measureSpace(), nil
 	if len(entries) == 0 {
 		m.phase = phaseDone
 		return nil

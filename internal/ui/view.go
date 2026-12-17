@@ -28,7 +28,13 @@ var (
 // Lines used by the header (2) and footer (status + help + blank = 3).
 const chrome = 5
 
-func (m *Model) listHeight() int { return max(3, m.height-chrome) }
+func (m *Model) listHeight() int {
+	h := m.height - chrome
+	if m.wslHint() != "" {
+		h-- // the WSL line under the status bar
+	}
+	return max(3, h)
+}
 
 func (m *Model) View() tea.View {
 	var body string
@@ -43,6 +49,8 @@ func (m *Model) View() tea.View {
 		body = m.viewDeleting()
 	case phaseDone:
 		body = m.viewDone()
+	case phaseWSL:
+		body = m.viewWSL()
 	}
 	v := tea.NewView(m.header() + "\n\n" + body)
 	v.AltScreen = true
@@ -59,7 +67,11 @@ func (m *Model) header() string {
 	for i, r := range m.cfg.Opts.Roots {
 		roots[i] = tildify(r)
 	}
-	right := dim.Render("scanning " + strings.Join(roots, ", "))
+	right := "scanning " + strings.Join(roots, ", ")
+	if len(m.spaceNow) > 0 {
+		right += " · " + scan.HumanSize(totalFree(m.spaceNow)) + " free"
+	}
+	right = dim.Render(right)
 	gap := m.width - lipgloss.Width(left) - lipgloss.Width(right)
 	if gap < 2 {
 		return left
@@ -128,6 +140,9 @@ func (m *Model) viewBrowse() string {
 		status += dim.Render(fmt.Sprintf("  %d/%d", m.cursor+1, len(rs)))
 	}
 	b.WriteString(status + "\n")
+	if hint := m.wslHint(); hint != "" {
+		b.WriteString(hint + "\n")
+	}
 	b.WriteString(dim.Render(" ↑↓ move · space select · →← expand · e expand all · a all in group · n none · enter clean · r rescan · q quit"))
 	return b.String()
 }
@@ -295,6 +310,21 @@ func (m *Model) viewDone() string {
 		verb = "Would free"
 	}
 	fmt.Fprintf(&b, " %s %s %s across %d items.\n", good.Render("✓"), verb, sizeSt.Render(scan.HumanSize(m.freed)), ok)
+	if len(m.spaceBefore) > 0 && len(m.spaceAfter) > 0 && !m.cfg.DryRun {
+		before, after := totalFree(m.spaceBefore), totalFree(m.spaceAfter)
+		fmt.Fprintf(&b, "   %s\n", dim.Render(fmt.Sprintf("Free space: %s → %s (%+.1f GB measured)",
+			scan.HumanSize(before), scan.HumanSize(after), float64(after-before)/1e9)))
+	}
+	if m.wslWorthReclaiming() {
+		d := m.wslDisk
+		note := fmt.Sprintf("Windows doesn't get this space back yet: the WSL disk file is still %s while Linux uses %s.",
+			scan.HumanSize(d.FileSize), scan.HumanSize(d.LinuxUsed))
+		if d.Sparse {
+			note = fmt.Sprintf("The WSL disk file (%s) shrinks as WSL releases space; Linux uses %s.", scan.HumanSize(d.FileSize), scan.HumanSize(d.LinuxUsed))
+		}
+		b.WriteString("\n" + indent(warn.Width(max(30, m.width-4)).Render(note), " ") + "\n")
+		b.WriteString(" Press " + bold.Render("w") + " to give " + sizeSt.Render(scan.HumanSize(d.Reclaimable())) + " back to Windows.\n")
+	}
 	if len(m.failures) > 0 {
 		fmt.Fprintf(&b, "\n %s\n", bad.Render(fmt.Sprintf("%d failed:", len(m.failures))))
 		limit := max(1, (m.height-chrome-6)/2) // two lines per failure
@@ -307,7 +337,11 @@ func (m *Model) viewDone() string {
 			fmt.Fprintf(&b, "   %s\n%s\n", truncLeft(tildify(f.label), m.width-4), indent(reason, "     "))
 		}
 	}
-	b.WriteString("\n" + dim.Render(" any key back to list · r rescan · q quit"))
+	help := " any key back to list · r rescan · q quit"
+	if m.wslWorthReclaiming() {
+		help = " w reclaim WSL disk ·" + help
+	}
+	b.WriteString("\n" + dim.Render(help))
 	return b.String()
 }
 
