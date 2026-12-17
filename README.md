@@ -12,13 +12,36 @@ It detects your OS (Linux, macOS, Windows, and WSL) and scans for:
 | Rust build output | `target/` next to a `Cargo.toml` |
 | Python caches | `__pycache__` (merged per project), `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox` |
 | Go caches | build/test cache (`GOCACHE`) and module cache (`GOMODCACHE`) |
-| Package manager caches | npm, Yarn, pnpm, Bun, pip, uv, Cargo registry, Gradle, Maven |
+| Package manager caches | npm, Yarn, pnpm, Bun, pip, uv, Conda, Cargo registry, Gradle, Maven, NuGet, Dart/Flutter pub, Homebrew, Cabal, Composer, Deno |
 | Other app caches | every other folder in `~/.cache` (`~/Library/Caches` on macOS; `%TEMP%` on Windows) |
 | Old runtime versions | nvm Node versions, rustup toolchains, mise and pyenv installs that aren't your default or active version; superseded VS Code/Cursor server builds |
-| Docker | images with no containers, stopped containers, running containers, unused volumes, build cache |
+| Xcode & Android | DerivedData, device support for old iOS/watchOS/tvOS versions, simulator caches, unavailable simulators, Android emulators and tool cache |
+| Docker & Podman | images with no containers, stopped containers, running containers, unused volumes, Docker build cache |
 
 Nothing is selected by default. Running containers and volumes are flagged `!`
 because deleting them loses state, and the confirmation screen lists each one.
+
+Sizes are the disk space actually freed: allocated blocks rather than file
+sizes, and a hardlinked file only counts when every link to it is being
+deleted (so pnpm's `node_modules`, which link into a shared store, aren't
+overcounted). After cleaning, `clean` also shows free space measured before
+and after.
+
+### WSL
+
+Files deleted inside WSL free space in Linux, but the distro's virtual disk
+file on Windows (`ext4.vhdx`) doesn't shrink unless it is sparse. When it
+holds a gigabyte or more of unused space, `clean` says so; press `w` to see
+the numbers and shrink it. Shrinking needs WSL shut down, so `clean` opens a
+separate PowerShell window that asks before running:
+
+```powershell
+wsl --shutdown
+wsl --manage <distro> --set-sparse true   # give space back automatically from now on
+wsl --manage <distro> --compact           # give back what is free now
+```
+
+or press `c` to copy those commands. `clean --list` prints the same summary.
 
 ## Install
 
