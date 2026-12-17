@@ -2,6 +2,7 @@ package scan
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -89,8 +90,15 @@ func scanCaches(ctx context.Context, _ Options) ([]Item, error) {
 	yarnDefault := filepath.Join(userCache, "yarn")
 	pnpmDefault := filepath.Join(home, ".local", "share", "pnpm", "store")
 	pipDefault := filepath.Join(userCache, "pip")
+	pubDefault := filepath.Join(home, ".pub-cache")
+	brewDefault := filepath.Join(userCache, "Homebrew")
+	composerDefault := filepath.Join(userCache, "composer")
+	denoDefault := filepath.Join(userCache, "deno")
 	switch runtime.GOOS {
 	case "windows":
+		pubDefault = filepath.Join(localAppData, "Pub", "Cache")
+		composerDefault = filepath.Join(localAppData, "Composer")
+		denoDefault = filepath.Join(localAppData, "deno")
 		npmDefault = filepath.Join(localAppData, "npm-cache", "_cacache")
 		yarnDefault = filepath.Join(localAppData, "Yarn", "Cache")
 		pnpmDefault = filepath.Join(localAppData, "pnpm", "store")
@@ -113,6 +121,13 @@ func scanCaches(ctx context.Context, _ Options) ([]Item, error) {
 		{CatPkgCache, "Cargo git checkouts", fixed(filepath.Join(cargoHome, "git", "checkouts"))},
 		{CatPkgCache, "Gradle caches", fixed(filepath.Join(gradleHome, "caches"))},
 		{CatPkgCache, "Maven repository", fixed(filepath.Join(home, ".m2", "repository"))},
+		{CatPkgCache, "NuGet packages", fixed(envOr("NUGET_PACKAGES", filepath.Join(home, ".nuget", "packages")))},
+		{CatPkgCache, "Dart/Flutter pub cache", fixed(envOr("PUB_CACHE", pubDefault))},
+		{CatPkgCache, "Conda package cache", condaPkgs(home)},
+		{CatPkgCache, "Homebrew cache", fromCmd("brew", []string{"--cache"}, "", brewDefault)},
+		{CatPkgCache, "Cabal packages", fixed(filepath.Join(home, ".cabal", "packages"))},
+		{CatPkgCache, "Composer cache", fixed(composerDefault)},
+		{CatPkgCache, "Deno cache", fixed(denoDefault)},
 	}
 
 	var (
@@ -267,6 +282,33 @@ func windowsTemp(ctx context.Context) []Item {
 			return nil
 		},
 	}}
+}
+
+// condaPkgs finds conda's package caches: `conda info --json` lists them in
+// pkgs_dirs; otherwise the usual install locations are tried.
+func condaPkgs(home string) func(context.Context) []string {
+	return func(ctx context.Context) []string {
+		for _, tool := range []string{"conda", "mamba"} {
+			if !have(tool) {
+				continue
+			}
+			out, err := run(ctx, 20*time.Second, tool, "info", "--json")
+			if err != nil {
+				continue
+			}
+			var info struct {
+				PkgsDirs []string `json:"pkgs_dirs"`
+			}
+			if json.Unmarshal([]byte(out), &info) == nil && len(info.PkgsDirs) > 0 {
+				return info.PkgsDirs
+			}
+		}
+		var dirs []string
+		for _, d := range []string{"miniconda3", "anaconda3", "miniforge3", "mambaforge"} {
+			dirs = append(dirs, filepath.Join(home, d, "pkgs"))
+		}
+		return dirs
+	}
 }
 
 func pipTool() string {

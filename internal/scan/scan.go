@@ -23,6 +23,7 @@ const (
 	CatPkgCache       Category = "pkg_cache"
 	CatUserCache      Category = "user_cache"
 	CatRuntimes       Category = "runtimes"
+	CatMobile         Category = "mobile"
 	CatDockerImages   Category = "docker_images"
 	CatDockerStopped  Category = "docker_stopped"
 	CatDockerRunning  Category = "docker_running"
@@ -51,7 +52,8 @@ var Categories = []CategoryInfo{
 	{ID: CatPkgCache, Title: "Package manager caches", Desc: "npm, yarn, pnpm, bun, pip, cargo, gradle, maven download caches"},
 	{ID: CatUserCache, Title: "Other app caches", Desc: "Everything else in your cache folder; apps rebuild it (close them first)"},
 	{ID: CatRuntimes, Title: "Old runtime versions", Desc: "Node, Rust, mise and pyenv versions that aren't your default; old editor servers"},
-	{ID: CatDockerImages, Title: "Docker images without containers", Desc: "Images no container (running or stopped) uses"},
+	{ID: CatMobile, Title: "Xcode & Android", Desc: "DerivedData, old device support, simulator caches, Android emulators"},
+	{ID: CatDockerImages, Title: "Docker images without containers", Desc: "Docker/Podman images no container (running or stopped) uses"},
 	{ID: CatDockerStopped, Title: "Docker stopped containers", Desc: "Exited or created containers"},
 	{ID: CatDockerRunning, Title: "Docker running containers", Desc: "Will be stopped and removed", Risky: true},
 	{ID: CatDockerVolumes, Title: "Docker unused volumes", Desc: "Volumes no container is using; their data is deleted", Risky: true},
@@ -127,6 +129,8 @@ func Scanners() []Scanner {
 		{Name: "projects", Run: scanProjects},
 		{Name: "caches", Run: scanCaches},
 		{Name: "runtimes", Run: scanRuntimes},
+		{Name: "mobile", Run: scanMobile},
 		{Name: "docker", Run: scanDocker},
+		{Name: "podman", Run: scanPodman},
 	}
 }
