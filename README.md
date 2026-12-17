@@ -19,6 +19,19 @@ because deleting them loses state, and the confirmation screen lists each one.
 
 ## Install
 
+On Linux or macOS:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/bograh/clean/main/install.sh | sh
+```
+
+This downloads the latest release for your OS and CPU, verifies its checksum,
+and installs `clean` to `~/.local/bin`. Set `CLEAN_VERSION=v0.1.1` to pin a
+version or `CLEAN_INSTALL_DIR=/usr/local/bin` to install elsewhere (uses sudo
+if the directory is not writable).
+
+With Go:
+
 ```sh
 go install github.com/bograh/clean@latest   # from GitHub
 go install .                                # from a local checkout
