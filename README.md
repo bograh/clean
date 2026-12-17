@@ -30,6 +30,16 @@ and installs `clean` to `~/.local/bin`. Set `CLEAN_VERSION=v0.1.1` to pin a
 version or `CLEAN_INSTALL_DIR=/usr/local/bin` to install elsewhere (uses sudo
 if the directory is not writable).
 
+On Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/bograh/clean/main/install.ps1 | iex
+```
+
+This installs `clean.exe` to `%LOCALAPPDATA%\Programs\clean` and adds it to your
+user PATH. It honours `CLEAN_VERSION` and `CLEAN_INSTALL_DIR` the same way; set
+`CLEAN_NO_MODIFY_PATH=1` to leave PATH alone.
+
 With Go:
 
 ```sh
