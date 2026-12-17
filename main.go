@@ -1,0 +1,124 @@
+// Command clean finds and removes reclaimable developer artifacts:
+// node_modules, Rust target dirs, Go and package-manager caches, unused
+// Docker images, containers and volumes.
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"sort"
+	"strings"
+	"text/tabwriter"
+
+	tea "charm.land/bubbletea/v2"
+
+	"ograh.dev/internal/scan"
+	"ograh.dev/internal/sysinfo"
+	"ograh.dev/internal/ui"
+)
+
+type rootsFlag []string
+
+func (r *rootsFlag) String() string { return strings.Join(*r, ",") }
+func (r *rootsFlag) Set(v string) error {
+	for _, p := range strings.Split(v, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			*r = append(*r, p)
+		}
+	}
+	return nil
+}
+
+func main() {
+	var roots rootsFlag
+	flag.Var(&roots, "root", "directory to search for project artifacts (repeatable or comma-separated; default: home directory)")
+	depth := flag.Int("depth", 12, "maximum directory depth to search below each root (0 = unlimited)")
+	dryRun := flag.Bool("dry-run", false, "go through the motions without deleting anything")
+	list := flag.Bool("list", false, "print what would be cleaned and exit (no TUI)")
+	flag.Usage = func() {
+		fmt.Fprintf(flag.CommandLine.Output(), "Usage: clean [flags] [root ...]\n\nFind and remove developer junk: node_modules, build output, caches and unused Docker resources.\n\nFlags:\n")
+		flag.PrintDefaults()
+	}
+	flag.Parse()
+	roots = append(roots, flag.Args()...)
+
+	sys := sysinfo.Detect()
+	if len(roots) == 0 {
+		if sys.Home == "" {
+			fatal("cannot determine home directory; pass -root")
+		}
+		roots = rootsFlag{sys.Home}
+	}
+	for i, r := range roots {
+		abs, err := filepath.Abs(r)
+		if err != nil {
+			fatal(err.Error())
+		}
+		if info, err := os.Stat(abs); err != nil || !info.IsDir() {
+			fatal(r + " is not a directory")
+		}
+		roots[i] = abs
+	}
+
+	opts := scan.Options{Roots: roots, MaxDepth: *depth}
+
+	if *list {
+		printList(sys, opts)
+		return
+	}
+
+	m := ui.New(ui.Config{Sys: sys, Opts: opts, DryRun: *dryRun})
+	if _, err := tea.NewProgram(m).Run(); err != nil {
+		fatal(err.Error())
+	}
+}
+
+func printList(sys sysinfo.Info, opts scan.Options) {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+
+	fmt.Printf("System: %s\nRoots:  %s\n\n", sys, strings.Join(opts.Roots, ", "))
+
+	var items []scan.Item
+	for _, s := range scan.Scanners() {
+		got, err := s.Run(ctx, opts)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "%s: %v\n", s.Name, err)
+		}
+		items = append(items, got...)
+	}
+
+	order := map[scan.Category]int{}
+	for i, c := range scan.Categories {
+		order[c.ID] = i
+	}
+	sort.SliceStable(items, func(a, b int) bool {
+		if items[a].Category != items[b].Category {
+			return order[items[a].Category] < order[items[b].Category]
+		}
+		return items[a].Size > items[b].Size
+	})
+
+	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	var total int64
+	var last scan.Category
+	for _, it := range items {
+		if it.Category != last {
+			fmt.Fprintf(tw, "\n%s\t\t\t\n", it.Category.Info().Title)
+			last = it.Category
+		}
+		fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\n", it.Label, it.Detail, scan.HumanAge(it.ModTime), scan.HumanSize(it.Size))
+		total += max(0, it.Size)
+	}
+	tw.Flush()
+	fmt.Printf("\nTotal reclaimable: %s in %d items\n", scan.HumanSize(total), len(items))
+}
+
+func fatal(msg string) {
+	fmt.Fprintln(os.Stderr, "clean:", msg)
+	os.Exit(1)
+}
