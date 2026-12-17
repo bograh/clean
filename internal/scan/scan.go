@@ -16,10 +16,13 @@ type Category string
 const (
 	CatNodeModules    Category = "node_modules"
 	CatJSBuild        Category = "js_build"
+	CatBuildOutput    Category = "build_output"
 	CatRustTarget     Category = "rust_target"
 	CatPython         Category = "python"
 	CatGoCache        Category = "go_cache"
 	CatPkgCache       Category = "pkg_cache"
+	CatUserCache      Category = "user_cache"
+	CatRuntimes       Category = "runtimes"
 	CatDockerImages   Category = "docker_images"
 	CatDockerStopped  Category = "docker_stopped"
 	CatDockerRunning  Category = "docker_running"
@@ -41,10 +44,13 @@ type CategoryInfo struct {
 var Categories = []CategoryInfo{
 	{ID: CatNodeModules, Title: "Node modules", Desc: "node_modules folders; restore with npm/yarn/pnpm install"},
 	{ID: CatJSBuild, Title: "JS framework build output", Desc: ".next, .nuxt, .svelte-kit, .turbo, .parcel-cache, .angular"},
+	{ID: CatBuildOutput, Title: "Git-ignored build output", Desc: "dist, build, out, bin/obj, coverage, .venv, .gradle, .terraform... that git ignores"},
 	{ID: CatRustTarget, Title: "Rust build output", Desc: "Cargo target/ folders; restore with cargo build"},
 	{ID: CatPython, Title: "Python caches", Desc: "__pycache__, .pytest_cache, .mypy_cache, .ruff_cache, .tox"},
 	{ID: CatGoCache, Title: "Go caches", Desc: "Go build/test cache and module download cache"},
 	{ID: CatPkgCache, Title: "Package manager caches", Desc: "npm, yarn, pnpm, bun, pip, cargo, gradle, maven download caches"},
+	{ID: CatUserCache, Title: "Other app caches", Desc: "Everything else in your cache folder; apps rebuild it (close them first)"},
+	{ID: CatRuntimes, Title: "Old runtime versions", Desc: "Node, Rust, mise and pyenv versions that aren't your default; old editor servers"},
 	{ID: CatDockerImages, Title: "Docker images without containers", Desc: "Images no container (running or stopped) uses"},
 	{ID: CatDockerStopped, Title: "Docker stopped containers", Desc: "Exited or created containers"},
 	{ID: CatDockerRunning, Title: "Docker running containers", Desc: "Will be stopped and removed", Risky: true},
@@ -120,6 +126,7 @@ func Scanners() []Scanner {
 	return []Scanner{
 		{Name: "projects", Run: scanProjects},
 		{Name: "caches", Run: scanCaches},
+		{Name: "runtimes", Run: scanRuntimes},
 		{Name: "docker", Run: scanDocker},
 	}
 }

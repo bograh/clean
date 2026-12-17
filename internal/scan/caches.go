@@ -116,9 +116,10 @@ func scanCaches(ctx context.Context, _ Options) ([]Item, error) {
 	}
 
 	var (
-		mu    sync.Mutex
-		items []Item
-		wg    sync.WaitGroup
+		mu      sync.Mutex
+		items   []Item
+		covered []string // cache dirs reported by a named spec
+		wg      sync.WaitGroup
 	)
 	for _, spec := range specs {
 		wg.Go(func() {
@@ -134,6 +135,9 @@ func scanCaches(ctx context.Context, _ Options) ([]Item, error) {
 			if len(paths) == 0 {
 				return
 			}
+			mu.Lock()
+			covered = append(covered, paths...)
+			mu.Unlock()
 			it := Item{
 				Category: spec.category,
 				Label:    spec.label,
@@ -162,7 +166,107 @@ func scanCaches(ctx context.Context, _ Options) ([]Item, error) {
 		})
 	}
 	wg.Wait()
+	items = append(items, otherCaches(ctx, covered)...)
 	return items, ctx.Err()
+}
+
+// minOtherCache hides tiny cache folders that aren't worth a row.
+const minOtherCache = 1 << 20
+
+// otherCaches lists each folder in the user's cache directory that a named
+// spec above doesn't already report. By convention (XDG on Linux,
+// ~/Library/Caches on macOS) apps can always rebuild what is in there.
+// Windows has no such folder (os.UserCacheDir is all of %LocalAppData%),
+// so there the temp folder is offered instead.
+func otherCaches(ctx context.Context, covered []string) []Item {
+	if runtime.GOOS == "windows" {
+		return windowsTemp(ctx)
+	}
+	cacheDir, err := os.UserCacheDir()
+	if err != nil {
+		return nil
+	}
+	entries, err := os.ReadDir(cacheDir)
+	if err != nil {
+		return nil
+	}
+
+	var (
+		mu    sync.Mutex
+		items []Item
+		wg    sync.WaitGroup
+	)
+	for _, e := range entries {
+		if !e.IsDir() { // skips files and symlinks
+			continue
+		}
+		name := e.Name()
+		if runtime.GOOS == "darwin" && strings.HasPrefix(name, "com.apple.") {
+			continue // system caches, often protected by SIP
+		}
+		path := filepath.Join(cacheDir, name)
+		if overlaps(path, covered) {
+			continue
+		}
+		wg.Go(func() {
+			size := dirSize(ctx, path)
+			if size < minOtherCache {
+				return
+			}
+			it := Item{
+				Category: CatUserCache,
+				Label:    name,
+				Detail:   path,
+				Size:     size,
+				remove:   func(context.Context) error { return forceRemove(path) },
+			}
+			if info, err := os.Stat(path); err == nil {
+				it.ModTime = info.ModTime()
+			}
+			mu.Lock()
+			items = append(items, it)
+			mu.Unlock()
+		})
+	}
+	wg.Wait()
+	return items
+}
+
+// overlaps reports whether path is, contains, or is inside any covered path.
+func overlaps(path string, covered []string) bool {
+	for _, c := range covered {
+		if c == path || within(c, path) || within(path, c) {
+			return true
+		}
+	}
+	return false
+}
+
+// windowsTemp offers the contents of %TEMP%. Files held open by running
+// programs can't be deleted on Windows, so removal is best effort and the
+// folder itself is kept.
+func windowsTemp(ctx context.Context) []Item {
+	dir := os.TempDir()
+	size := dirSize(ctx, dir)
+	if size < minOtherCache {
+		return nil
+	}
+	return []Item{{
+		Category: CatUserCache,
+		Label:    "Temp folder",
+		Detail:   dir + " (files in use are skipped)",
+		Size:     size,
+		remove: func(context.Context) error {
+			entries, err := os.ReadDir(dir)
+			if err != nil {
+				return err
+			}
+			for _, e := range entries {
+				_ = forceRemove(filepath.Join(dir, e.Name()))
+			}
+			return nil
+		},
+	}}
 }
 
 func pipTool() string {

@@ -79,6 +79,7 @@ type found struct {
 func scanProjects(ctx context.Context, opts Options) ([]Item, error) {
 	skip := skipPaths()
 	var hits []found
+	var candidates []string // possible build output, confirmed with git below
 
 	for _, root := range opts.Roots {
 		root = filepath.Clean(root)
@@ -127,6 +128,13 @@ func scanProjects(ctx context.Context, opts Options) ([]Item, error) {
 					return filepath.SkipDir
 				}
 			}
+			if isBuildOutputName(name) {
+				candidates = append(candidates, p)
+				if !descendIntoCandidate(name) {
+					return filepath.SkipDir
+				}
+				return nil
+			}
 			if strings.HasPrefix(name, ".") || skipNames[name] {
 				return filepath.SkipDir
 			}
@@ -137,7 +145,30 @@ func scanProjects(ctx context.Context, opts Options) ([]Item, error) {
 		}
 	}
 
-	items := sizeProjects(ctx, hits, opts.Progress)
+	// Ignored build folders swallow anything the walk found inside them
+	// (a node_modules under an ignored "build", say), so it is counted once.
+	ignored := confirmIgnored(ctx, candidates)
+	if opts.Progress != nil {
+		opts.Progress.Found.Add(int64(len(ignored)))
+	}
+	all := make([]found, 0, len(hits)+len(ignored))
+	for _, p := range ignored {
+		all = append(all, found{path: p, category: CatBuildOutput})
+	}
+	for _, h := range hits {
+		inside := false
+		for _, p := range ignored {
+			if within(h.path, p) {
+				inside = true
+				break
+			}
+		}
+		if !inside {
+			all = append(all, h)
+		}
+	}
+
+	items := sizeProjects(ctx, all, opts.Progress)
 	// Drop empty folders (e.g. workspace node_modules holding only symlinks).
 	nonEmpty := items[:0]
 	for _, it := range items {
