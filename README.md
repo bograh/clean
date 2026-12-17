@@ -8,10 +8,13 @@ It detects your OS (Linux, macOS, Windows, and WSL) and scans for:
 |---|---|
 | Node modules | `node_modules` folders (outermost only) |
 | JS framework build output | `.next`, `.nuxt`, `.svelte-kit`, `.turbo`, `.parcel-cache`, `.angular` next to a `package.json` |
+| Git-ignored build output | `dist`, `build`, `out`, `bin`/`obj`, `coverage`, `.venv`, `.gradle`, `.terraform`, `.expo`, `.wrangler`, `cmake-build-*`... only when git ignores the folder and nothing inside it is tracked |
 | Rust build output | `target/` next to a `Cargo.toml` |
 | Python caches | `__pycache__` (merged per project), `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox` |
 | Go caches | build/test cache (`GOCACHE`) and module cache (`GOMODCACHE`) |
 | Package manager caches | npm, Yarn, pnpm, Bun, pip, uv, Cargo registry, Gradle, Maven |
+| Other app caches | every other folder in `~/.cache` (`~/Library/Caches` on macOS; `%TEMP%` on Windows) |
+| Old runtime versions | nvm Node versions, rustup toolchains, mise and pyenv installs that aren't your default or active version; superseded VS Code/Cursor server builds |
 | Docker | images with no containers, stopped containers, running containers, unused volumes, build cache |
 
 Nothing is selected by default. Running containers and volumes are flagged `!`
