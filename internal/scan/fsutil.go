@@ -65,13 +65,52 @@ func dirSize(ctx context.Context, path string) int64 {
 	return total.Load()
 }
 
-// forceRemove deletes path recursively. Some tools (the Go module cache, for
-// example) write read-only files and directories, so on failure it makes
-// everything writable and retries.
+// ConcurrentWriteError reports that a folder kept gaining new files while it
+// was being deleted, typically because a build or tool was using it.
+type ConcurrentWriteError struct {
+	Path string
+	Err  error
+}
+
+func (e *ConcurrentWriteError) Error() string {
+	return "files were added while deleting (is a build running?); rescan to finish"
+}
+
+func (e *ConcurrentWriteError) Unwrap() error { return e.Err }
+
+// removeAttempts and removeBackoff control how forceRemove retries.
+var (
+	removeAttempts = 4
+	removeBackoff  = 250 * time.Millisecond
+)
+
+// forceRemove deletes path recursively, retrying on failure:
+//   - Some tools (the Go module cache, for example) write read-only files and
+//     directories, so before each retry everything is made writable.
+//   - A running program may add files while the folder is being deleted,
+//     making the final rmdir fail with "directory not empty"; waiting a
+//     little and retrying usually outlasts it.
 func forceRemove(path string) error {
-	if err := os.RemoveAll(path); err == nil {
-		return nil
+	var err error
+	for attempt := range removeAttempts {
+		if attempt > 0 {
+			makeWritable(path)
+			if attempt > 1 {
+				time.Sleep(time.Duration(attempt-1) * removeBackoff)
+			}
+		}
+		if err = os.RemoveAll(path); err == nil {
+			return nil
+		}
 	}
+	if isNotEmpty(err) {
+		return &ConcurrentWriteError{Path: path, Err: err}
+	}
+	return err
+}
+
+// makeWritable adds owner write permission to everything under path.
+func makeWritable(path string) {
 	_ = filepath.WalkDir(path, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.Type()&fs.ModeSymlink != 0 {
 			return nil
@@ -85,7 +124,6 @@ func forceRemove(path string) error {
 		}
 		return nil
 	})
-	return os.RemoveAll(path)
 }
 
 func isDir(path string) bool {

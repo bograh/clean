@@ -297,13 +297,14 @@ func (m *Model) viewDone() string {
 	fmt.Fprintf(&b, " %s %s %s across %d items.\n", good.Render("✓"), verb, sizeSt.Render(scan.HumanSize(m.freed)), ok)
 	if len(m.failures) > 0 {
 		fmt.Fprintf(&b, "\n %s\n", bad.Render(fmt.Sprintf("%d failed:", len(m.failures))))
-		limit := max(1, m.height-chrome-6)
+		limit := max(1, (m.height-chrome-6)/2) // two lines per failure
 		for i, f := range m.failures {
 			if i == limit {
 				fmt.Fprintf(&b, "   …and %d more\n", len(m.failures)-limit)
 				break
 			}
-			fmt.Fprintf(&b, "   %s %s\n", tildify(f.label), dim.Render(truncRight(f.err.Error(), m.width-lipgloss.Width(f.label)-6)))
+			reason := dim.Width(max(20, m.width-6)).Render(f.err.Error()) // wrap, don't cut
+			fmt.Fprintf(&b, "   %s\n%s\n", truncLeft(tildify(f.label), m.width-4), indent(reason, "     "))
 		}
 	}
 	b.WriteString("\n" + dim.Render(" any key back to list · r rescan · q quit"))
@@ -317,6 +318,11 @@ func tildify(p string) string {
 		return "~" + p[len(home):]
 	}
 	return p
+}
+
+// indent prefixes every line of s.
+func indent(s, prefix string) string {
+	return prefix + strings.ReplaceAll(s, "\n", "\n"+prefix)
 }
 
 // truncLeft keeps the end of s (the most specific part of a path).
