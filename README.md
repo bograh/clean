@@ -1,107 +1,108 @@
 # clean
 
-A terminal UI that finds developer junk and lets you pick what to delete.
+`clean` is a terminal app for developers on Linux, macOS, Windows and WSL. It finds the build output, caches, old toolchains and Docker leftovers that fill up your disk, and you choose what to delete.
 
-It detects your OS (Linux, macOS, Windows, and WSL) and scans for:
+## What it does
 
-| Category | What |
-|---|---|
-| Node modules | `node_modules` folders (outermost only) |
-| JS framework build output | `.next`, `.nuxt`, `.svelte-kit`, `.turbo`, `.parcel-cache`, `.angular` next to a `package.json` |
-| Git-ignored build output | `dist`, `build`, `out`, `bin`/`obj`, `coverage`, `.venv`, `.gradle`, `.terraform`, `.expo`, `.wrangler`, `cmake-build-*`... only when git ignores the folder and nothing inside it is tracked |
-| Rust build output | `target/` next to a `Cargo.toml` |
-| Python caches | `__pycache__` (merged per project), `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.tox` |
-| Go caches | build/test cache (`GOCACHE`) and module cache (`GOMODCACHE`) |
-| Package manager caches | npm, Yarn, pnpm, Bun, pip, uv, Conda, Cargo registry, Gradle, Maven, NuGet, Dart/Flutter pub, Homebrew, Cabal, Composer, Deno |
-| Other app caches | every other folder in `~/.cache` (`~/Library/Caches` on macOS; `%TEMP%` on Windows) |
-| Old runtime versions | nvm Node versions, rustup toolchains, mise and pyenv installs that aren't your default or active version; superseded VS Code/Cursor server builds |
-| Xcode & Android | DerivedData, device support for old iOS/watchOS/tvOS versions, simulator caches, unavailable simulators, Android emulators and tool cache |
-| Docker & Podman | images with no containers, stopped containers, running containers, unused volumes, Docker build cache |
+- **Finds project build output:** `node_modules` (outermost only), `.next`, `.nuxt`, `.svelte-kit`, `.turbo`, `.parcel-cache` and `.angular` next to a `package.json`, and Rust `target/` next to a `Cargo.toml`.
+- **Finds git-ignored build folders:** `dist`, `build`, `out`, `bin`/`obj`, `coverage`, `.venv`, `.gradle`, `.terraform`, `.expo`, `.wrangler`, `cmake-build-*` and similar. It lists one only when git ignores the folder and nothing inside it is tracked.
+- **Finds Python caches:** `__pycache__` (grouped per project), `.pytest_cache`, `.mypy_cache`, `.ruff_cache` and `.tox`.
+- **Finds Go caches:** the build/test cache (`GOCACHE`) and the module cache (`GOMODCACHE`).
+- **Finds package manager caches:** npm, Yarn, pnpm, Bun, pip, uv, Conda, the Cargo registry, Gradle, Maven, NuGet, Dart/Flutter pub, Homebrew, Cabal, Composer and Deno.
+- **Finds other app caches:** every other folder in `~/.cache` (`~/Library/Caches` on macOS, `%TEMP%` on Windows).
+- **Finds old runtime versions:** nvm Node versions, rustup toolchains, and mise and pyenv installs that aren't your default or active version. It also finds old VS Code and Cursor server builds that newer ones have replaced.
+- **Finds Xcode and Android leftovers:** DerivedData, device support files for old iOS/watchOS/tvOS versions, simulator caches, unavailable simulators, Android emulators and the Android tool cache.
+- **Finds unused Docker and Podman resources:** images with no containers, stopped containers, running containers, unused volumes and the Docker build cache.
+- **Selects nothing by default.** Running containers and volumes are marked `!` because deleting them loses data, and the confirmation screen lists each one.
+- **Shows the space you will actually get back.** Sizes count the disk blocks a file really uses, not its file size. A hardlinked file counts only if every link to it is being deleted, so pnpm's `node_modules` (which link into a shared store) aren't counted twice. After cleaning, `clean` shows your free space before and after.
+- **Gives WSL disk space back to Windows.** Deleting files inside WSL frees space in Linux, but the distro's virtual disk on Windows (`ext4.vhdx`) doesn't shrink unless it is sparse. When it holds 1 GB or more of unused space, `clean` tells you. Press `w` to see the numbers and shrink it. WSL has to shut down for this, so `clean` opens a separate PowerShell window that asks you before it runs:
 
-Nothing is selected by default. Running containers and volumes are flagged `!`
-because deleting them loses state, and the confirmation screen lists each one.
+  ```powershell
+  wsl --shutdown
+  wsl --manage <distro> --set-sparse true   # give space back automatically from now on
+  wsl --manage <distro> --compact           # give back what is free now
+  ```
 
-Sizes are the disk space actually freed: allocated blocks rather than file
-sizes, and a hardlinked file only counts when every link to it is being
-deleted (so pnpm's `node_modules`, which link into a shared store, aren't
-overcounted). After cleaning, `clean` also shows free space measured before
-and after.
+  Press `c` instead to copy those commands. `clean --list` prints the same summary.
+- **Previews safely:** `--dry-run` lets you go through every screen without deleting anything, and `--list` prints the results without opening the interface.
 
-### WSL
+## Usage
 
-Files deleted inside WSL free space in Linux, but the distro's virtual disk
-file on Windows (`ext4.vhdx`) doesn't shrink unless it is sparse. When it
-holds a gigabyte or more of unused space, `clean` says so; press `w` to see
-the numbers and shrink it. Shrinking needs WSL shut down, so `clean` opens a
-separate PowerShell window that asks before running:
-
-```powershell
-wsl --shutdown
-wsl --manage <distro> --set-sparse true   # give space back automatically from now on
-wsl --manage <distro> --compact           # give back what is free now
+```sh
+clean                    # scan your home directory
+clean ~/Code ~/work      # scan specific folders
+clean --dry-run          # go through the interface without deleting anything
+clean --list             # print results and exit (no interface)
+clean --depth 6          # limit search depth (default 12, 0 = unlimited)
+clean --version          # print the version
 ```
 
-or press `c` to copy those commands. `clean --list` prints the same summary.
+Keys: `↑/↓` move · `space` select (on a group header: the whole group) · `→/←` expand/collapse ·
+`e` expand all · `a` toggle group · `n` select none · `enter` clean · `r` rescan · `q` quit.
+
+The project search skips hidden folders, virtualenvs, `vendor/` and global cache locations. On WSL it also skips the Windows drives mounted under `/mnt`; pass a path such as `/mnt/c/...` to scan one.
+
+## Releasing
+
+For maintainers: push a `v*` tag and GitHub Actions runs GoReleaser to build the binaries and publish a GitHub release.
+
+```sh
+git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0
+```
 
 ## Install
 
-On Linux or macOS:
+### Requirements
+
+| Install method | You need |
+|---|---|
+| Any method | Linux, macOS, Windows or WSL on an amd64 or arm64 CPU |
+| Install script (Linux, macOS) | `curl`, `uname`, `tar` and `sha256sum` or `shasum`; `sudo` only if the install folder isn't writable |
+| Install script (Windows) | Windows PowerShell 5.1 or PowerShell 7+ |
+| `go install` | Go 1.26.8 or newer, with `$GOBIN` (default `~/go/bin`) on your `PATH` |
+| Pre-built binary | A folder on your `PATH` to put `clean` in |
+
+Some scans use tools you may already have. `clean` skips a scan when its tool isn't installed:
+
+| Optional tool | Used for |
+|---|---|
+| `git` | Finding git-ignored build folders |
+| Docker (running) | Docker images, containers, volumes and build cache |
+| `podman` | Podman images, containers and volumes |
+| `xcrun` (Xcode, macOS) | Finding and deleting unavailable simulators |
+| PowerShell on Windows (WSL only) | Measuring and shrinking the WSL disk |
+
+### Linux or macOS
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/bograh/clean/main/install.sh | sh
 ```
 
-This downloads the latest release for your OS and CPU, verifies its checksum,
-and installs `clean` to `~/.local/bin`. Set `CLEAN_VERSION=v0.1.1` to pin a
-version or `CLEAN_INSTALL_DIR=/usr/local/bin` to install elsewhere (uses sudo
-if the directory is not writable).
+This downloads the latest release for your OS and CPU, checks its checksum, and installs `clean` to `~/.local/bin`.
 
-On Windows (PowerShell):
+- Set `CLEAN_VERSION=v0.1.1` to install a specific version.
+- Set `CLEAN_INSTALL_DIR=/usr/local/bin` to install somewhere else. The script uses `sudo` if that folder isn't writable.
+
+### Windows (PowerShell)
 
 ```powershell
 irm https://raw.githubusercontent.com/bograh/clean/main/install.ps1 | iex
 ```
 
-This installs `clean.exe` to `%LOCALAPPDATA%\Programs\clean` and adds it to your
-user PATH. It honours `CLEAN_VERSION` and `CLEAN_INSTALL_DIR` the same way; set
-`CLEAN_NO_MODIFY_PATH=1` to leave PATH alone.
+This installs `clean.exe` to `%LOCALAPPDATA%\Programs\clean` and adds that folder to your user `PATH`.
 
-With Go:
+- `CLEAN_VERSION` and `CLEAN_INSTALL_DIR` work the same way as on Linux and macOS.
+- Set `CLEAN_NO_MODIFY_PATH=1` to leave your `PATH` unchanged.
+
+### With Go
 
 ```sh
 go install github.com/bograh/clean@latest   # from GitHub
 go install .                                # from a local checkout
 ```
 
-Or download a pre-built binary for Linux, macOS or Windows (amd64/arm64) from
-[Releases](https://github.com/bograh/clean/releases), extract it, and put
-`clean` somewhere on your `PATH`.
+`go install` puts the `clean` binary in `$GOBIN` (default `~/go/bin`). Make sure that folder is on your `PATH`.
 
-`go install` puts a `clean` binary in `$GOBIN` (default `~/go/bin`); make sure that
-directory is on your `PATH`.
+### Pre-built binary
 
-## Usage
-
-```sh
-clean                    # scan your home directory
-clean ~/Code ~/work      # scan specific roots
-clean --dry-run          # walk through the UI without deleting anything
-clean --list             # print results and exit (no TUI)
-clean --depth 6          # limit search depth (default 12, 0 = unlimited)
-```
-
-Keys: `↑/↓` move · `space` select (on a group header: whole group) · `→/←` expand/collapse ·
-`e` expand all · `a` toggle group · `n` select none · `enter` clean · `r` rescan · `q` quit.
-
-The project search skips hidden directories, virtualenvs, `vendor/`, global
-cache locations, and on WSL the mounted Windows drives under `/mnt`. Pass
-`/mnt/c/...` as a root explicitly to scan those.
-
-## Releasing
-
-Push a `v*` tag and GitHub Actions runs GoReleaser to build binaries and
-publish a GitHub release:
-
-```sh
-git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0
-```
+Download the archive for your OS and CPU (Linux, macOS or Windows; amd64 or arm64) from [Releases](https://github.com/bograh/clean/releases), extract it, and put `clean` in a folder on your `PATH`.
