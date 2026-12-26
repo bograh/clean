@@ -39,7 +39,10 @@ clean --dry-run          # go through the interface without deleting anything
 clean --list             # print results and exit (no interface)
 clean --depth 6          # limit search depth (default 12, 0 = unlimited)
 clean --version          # print the version
+clean --update           # update to the latest release
 ```
+
+`clean` shows its version in the header. Once a day it checks GitHub for a newer release, in the background, and when there is one it says so under the header: press `u` to download it (checked against the release's `checksums.txt`) and replace the binary. The new version runs the next time you start `clean`. Pass `--no-update-check` or set `CLEAN_NO_UPDATE_CHECK=1` to turn the check off. Builds without a release version (`go build`, `go install ...@main`) never check.
 
 Keys: `↑/↓` move · `space` select (on a group header: the whole group) · `→/←` expand/collapse ·
 `e` expand all · `a` toggle group · `n` select none · `enter` clean · `r` rescan · `q` quit.

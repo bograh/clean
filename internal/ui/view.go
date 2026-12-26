@@ -11,6 +11,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/bograh/clean/internal/scan"
+	"github.com/bograh/clean/internal/update"
 )
 
 var (
@@ -52,14 +53,21 @@ func (m *Model) View() tea.View {
 	case phaseWSL:
 		body = m.viewWSL()
 	}
-	v := tea.NewView(m.header() + "\n\n" + body)
+	v := tea.NewView(m.header() + "\n" + m.updateBanner() + "\n" + body)
 	v.AltScreen = true
 	v.WindowTitle = "clean"
 	return v
 }
 
 func (m *Model) header() string {
-	left := title.Render("clean") + " " + dim.Render(m.cfg.Sys.String())
+	left := title.Render("clean")
+	if v := m.cfg.Version; v != "" {
+		if update.IsRelease(v) && !strings.HasPrefix(v, "v") {
+			v = "v" + v
+		}
+		left += " " + accent.Render(v)
+	}
+	left += " " + dim.Render(m.cfg.Sys.String())
 	if m.cfg.DryRun {
 		left += " " + warn.Render("[dry run]")
 	}
@@ -77,6 +85,25 @@ func (m *Model) header() string {
 		return left
 	}
 	return left + strings.Repeat(" ", gap) + right
+}
+
+// updateBanner is the line under the header: an update offer or its outcome.
+func (m *Model) updateBanner() string {
+	var s string
+	switch {
+	case m.updating:
+		s = " " + m.spinner.View() + " Updating to " + m.updateTag + "…"
+	case m.updateNote != "" && m.updateErr:
+		s = " " + bad.Render("✗ "+m.updateNote)
+	case m.updateNote != "":
+		s = " " + good.Render("✓ "+m.updateNote)
+	case m.updateTag != "":
+		s = " " + warn.Render("↑ clean "+m.updateTag+" is available.")
+		if m.updateKeyActive() {
+			s += " Press " + bold.Render("u") + " to update."
+		}
+	}
+	return lipgloss.NewStyle().MaxWidth(m.width).Render(s) // one line, so the layout below doesn't move
 }
 
 func (m *Model) viewScanning() string {

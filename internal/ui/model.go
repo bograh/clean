@@ -12,6 +12,7 @@ import (
 
 	"github.com/bograh/clean/internal/scan"
 	"github.com/bograh/clean/internal/sysinfo"
+	"github.com/bograh/clean/internal/update"
 	"github.com/bograh/clean/internal/wsl"
 )
 
@@ -20,6 +21,9 @@ type Config struct {
 	Sys    sysinfo.Info
 	Opts   scan.Options
 	DryRun bool
+
+	Version      string // shown in the header
+	CheckUpdates bool   // look for a newer release on GitHub
 }
 
 type phase int
@@ -135,6 +139,12 @@ type Model struct {
 	wslReturn  phase // phase to go back to from the WSL screen
 	wslNote    string
 	wslNoteErr bool
+
+	// self-update
+	updateTag  string // newer release available, e.g. "v0.2.0"
+	updating   bool
+	updateNote string
+	updateErr  bool
 }
 
 type failure struct {
@@ -157,7 +167,31 @@ func New(cfg Config) *Model {
 }
 
 func (m *Model) Init() tea.Cmd {
-	return tea.Batch(m.startScan(), m.spinner.Tick, m.inspectWSL())
+	return tea.Batch(m.startScan(), m.spinner.Tick, m.inspectWSL(), m.checkUpdate())
+}
+
+type (
+	updateCheckMsg struct{ tag string }
+	updateDoneMsg  struct{ err error }
+)
+
+func (m *Model) checkUpdate() tea.Cmd {
+	if !m.cfg.CheckUpdates {
+		return nil
+	}
+	ctx, current := m.ctx, m.cfg.Version
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		tag, _ := update.Check(ctx, current) // offline or rate-limited: say nothing
+		return updateCheckMsg{tag}
+	}
+}
+
+func (m *Model) startUpdate() tea.Cmd {
+	m.updating, m.updateNote = true, ""
+	ctx, tag := m.ctx, m.updateTag
+	return func() tea.Msg { return updateDoneMsg{update.Apply(ctx, tag)} }
 }
 
 func (m *Model) startScan() tea.Cmd {
@@ -264,6 +298,20 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, m.inspectWSL()
 
+	case updateCheckMsg:
+		m.updateTag = msg.tag
+		return m, nil
+
+	case updateDoneMsg:
+		m.updating = false
+		if msg.err != nil {
+			m.updateNote, m.updateErr = "Update failed: "+msg.err.Error(), true
+		} else {
+			m.updateNote, m.updateErr = "Updated to "+m.updateTag+". Restart clean to use it.", false
+			m.updateTag = ""
+		}
+		return m, nil
+
 	case tea.KeyPressMsg:
 		return m.handleKey(msg)
 	}
@@ -355,6 +403,9 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if key == "ctrl+c" {
 		m.cancel()
 		return m, tea.Quit
+	}
+	if key == "u" && m.updateTag != "" && !m.updating && m.updateKeyActive() {
+		return m, m.startUpdate()
 	}
 
 	switch m.phase {
@@ -484,6 +535,12 @@ func (m *Model) browseKey(key string) (tea.Model, tea.Cmd) {
 	}
 	m.clampScroll()
 	return m, nil
+}
+
+// updateKeyActive reports whether u starts an update in the current phase
+// (not while confirming, deleting or on the WSL screen, which have keys of their own).
+func (m *Model) updateKeyActive() bool {
+	return m.phase == phaseScanning || m.phase == phaseBrowse || m.phase == phaseDone
 }
 
 func setAll(g *group, v bool) {

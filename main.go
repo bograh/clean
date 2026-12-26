@@ -21,6 +21,7 @@ import (
 	"github.com/bograh/clean/internal/scan"
 	"github.com/bograh/clean/internal/sysinfo"
 	"github.com/bograh/clean/internal/ui"
+	"github.com/bograh/clean/internal/update"
 	"github.com/bograh/clean/internal/wsl"
 )
 
@@ -58,6 +59,8 @@ func main() {
 	dryRun := flag.Bool("dry-run", false, "go through the motions without deleting anything")
 	list := flag.Bool("list", false, "print what would be cleaned and exit (no TUI)")
 	showVersion := flag.Bool("version", false, "print the version and exit")
+	doUpdate := flag.Bool("update", false, "update clean to the latest release and exit")
+	noUpdateCheck := flag.Bool("no-update-check", false, "don't check GitHub for a newer release (or set CLEAN_NO_UPDATE_CHECK=1)")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "Usage: clean [flags] [root ...]\n\nFind and remove developer junk: node_modules, build output, caches and unused Docker resources.\n\nFlags:\n")
 		flag.PrintDefaults()
@@ -65,6 +68,11 @@ func main() {
 	flag.Parse()
 	if *showVersion {
 		fmt.Println("clean", buildVersion())
+		return
+	}
+	update.Cleanup()
+	if *doUpdate {
+		selfUpdate()
 		return
 	}
 	roots = append(roots, flag.Args()...)
@@ -94,7 +102,11 @@ func main() {
 		return
 	}
 
-	m := ui.New(ui.Config{Sys: sys, Opts: opts, DryRun: *dryRun})
+	m := ui.New(ui.Config{
+		Sys: sys, Opts: opts, DryRun: *dryRun,
+		Version:      buildVersion(),
+		CheckUpdates: !*noUpdateCheck && !update.Disabled(),
+	})
 	if _, err := tea.NewProgram(m).Run(); err != nil {
 		fatal(err.Error())
 	}
@@ -161,6 +173,25 @@ func printList(sys sysinfo.Info, opts scan.Options) {
 			}
 		}
 	}
+}
+
+func selfUpdate() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	current := buildVersion()
+	latest, err := update.Latest(ctx)
+	if err != nil {
+		fatal("checking for updates: " + err.Error())
+	}
+	if update.IsRelease(current) && !update.Newer(latest, current) {
+		fmt.Printf("clean %s is the latest version.\n", current)
+		return
+	}
+	fmt.Printf("Updating clean %s to %s...\n", current, latest)
+	if err := update.Apply(ctx, latest); err != nil {
+		fatal("update failed: " + err.Error())
+	}
+	fmt.Println("Updated to", latest)
 }
 
 func fatal(msg string) {
