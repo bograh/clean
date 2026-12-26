@@ -8,12 +8,12 @@
 - **Finds git-ignored build folders:** `dist`, `build`, `out`, `bin`/`obj`, `coverage`, `.venv`, `.gradle`, `.terraform`, `.expo`, `.wrangler`, `cmake-build-*` and similar. It lists one only when git ignores the folder and nothing inside it is tracked.
 - **Finds Python caches:** `__pycache__` (grouped per project), `.pytest_cache`, `.mypy_cache`, `.ruff_cache` and `.tox`.
 - **Finds Go caches:** the build/test cache (`GOCACHE`) and the module cache (`GOMODCACHE`).
-- **Finds package manager caches:** npm, Yarn, pnpm, Bun, pip, uv, Conda, the Cargo registry, Gradle, Maven, NuGet, Dart/Flutter pub, Homebrew, Cabal, Composer and Deno.
+- **Finds package manager caches:** npm, Yarn, pnpm, Bun, pip, uv, Conda, the Cargo registry, Gradle, Maven, NuGet, Dart/Flutter pub, Homebrew, Cabal, Composer and Deno, plus the downloads SDKMAN, asdf and Volta keep.
 - **Finds other app caches:** every other folder in `~/.cache` (`~/Library/Caches` on macOS, `%TEMP%` on Windows).
 - **Finds Electron and browser caches:** the `Cache`, `Code Cache`, `GPUCache`, shader and service-worker caches that Slack, Discord, Teams, VS Code and other Electron apps (and Chromium browsers) keep next to their settings, in every profile and session. Cookies, logins, local storage and settings are left alone. Close the app first.
 - **Finds old editor extensions:** versions of VS Code, Cursor, Windsurf and VSCodium extensions (local and remote servers) that an update replaced, and extensions marked as uninstalled. The version listed in the editor's `extensions.json` is always kept.
 - **Empties the trash:** the Linux desktop trash, `~/.Trash` on macOS (your terminal needs Full Disk Access) and the Recycle Bin on Windows. It's marked `!` because the files can't be restored afterwards.
-- **Finds old runtime versions:** nvm Node versions, rustup toolchains, and mise and pyenv installs that aren't your default or active version. It also finds old VS Code and Cursor server builds that newer ones have replaced.
+- **Finds old runtime versions:** nvm, fnm and Volta Node versions; rustup toolchains; SDKMAN candidates (Java, Gradle, Maven, Kotlin...); asdf and mise installs; pyenv, rbenv, nodenv and goenv versions; and Go SDKs in `~/sdk` installed with `golang.org/dl`. Your default version, the version on your `PATH` and the active `GOROOT` are always kept. It also finds old VS Code and Cursor server builds that newer ones have replaced.
 - **Finds Xcode and Android leftovers:** DerivedData, device support files for old iOS/watchOS/tvOS versions, simulator caches, unavailable simulators, Android emulators and the Android tool cache.
 - **Finds unused Docker and Podman resources:** images with no containers, stopped containers, running containers, unused volumes and the Docker build cache.
 - **Selects nothing by default.** Running containers and volumes are marked `!` because deleting them loses data, and the confirmation screen lists each one.

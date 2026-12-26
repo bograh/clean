@@ -56,7 +56,7 @@ var Categories = []CategoryInfo{
 	{ID: CatPkgCache, Title: "Package manager caches", Desc: "npm, yarn, pnpm, bun, pip, cargo, gradle, maven download caches"},
 	{ID: CatUserCache, Title: "Other app caches", Desc: "Everything else in your cache folder; apps rebuild it (close them first)"},
 	{ID: CatAppCache, Title: "Electron & browser caches", Desc: "Cache, Code Cache, GPUCache... of Slack, Discord, VS Code, Chrome and other Chromium apps; close them first"},
-	{ID: CatRuntimes, Title: "Old runtime versions", Desc: "Node, Rust, mise and pyenv versions that aren't your default; old editor servers"},
+	{ID: CatRuntimes, Title: "Old runtime versions", Desc: "Node, Rust, Java, Python, Ruby, Go... versions that aren't your default; old editor servers"},
 	{ID: CatEditorExt, Title: "Old editor extensions", Desc: "Old versions of VS Code, Cursor and Windsurf extensions that an update replaced"},
 	{ID: CatMobile, Title: "Xcode & Android", Desc: "DerivedData, old device support, simulator caches, Android emulators"},
 	{ID: CatTrash, Title: "Trash", Desc: "Files you already deleted; they can't be restored afterwards", Risky: true},

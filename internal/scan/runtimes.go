@@ -22,7 +22,8 @@ func scanRuntimes(ctx context.Context, _ Options) ([]Item, error) {
 	}
 
 	finders := []func(context.Context, string) []Item{
-		nvmVersions, rustupToolchains, miseVersions, pyenvVersions, editorServers,
+		nvmVersions, rustupToolchains, miseVersions, envVersions, editorServers,
+		sdkmanVersions, asdfVersions, fnmVersions, voltaVersions, goSDKs,
 	}
 	var (
 		mu    sync.Mutex
@@ -210,12 +211,33 @@ func miseVersions(ctx context.Context, _ string) []Item {
 	return items
 }
 
-// --- pyenv -----------------------------------------------------------------
+// --- pyenv, rbenv, nodenv, goenv -------------------------------------------
 
-func pyenvVersions(ctx context.Context, home string) []Item {
-	root := os.Getenv("PYENV_ROOT")
+// envManager describes a *env-style version manager: versions live in
+// <root>/versions/<version> and the selected one is in <root>/version.
+type envManager struct {
+	tool, rootEnv, dir, lang string
+}
+
+var envManagers = []envManager{
+	{"pyenv", "PYENV_ROOT", ".pyenv", "Python"},
+	{"rbenv", "RBENV_ROOT", ".rbenv", "Ruby"},
+	{"nodenv", "NODENV_ROOT", ".nodenv", "Node"},
+	{"goenv", "GOENV_ROOT", ".goenv", "Go"},
+}
+
+func envVersions(ctx context.Context, home string) []Item {
+	var items []Item
+	for _, m := range envManagers {
+		items = append(items, m.versions(ctx, home)...)
+	}
+	return items
+}
+
+func (m envManager) versions(ctx context.Context, home string) []Item {
+	root := os.Getenv(m.rootEnv)
 	if root == "" {
-		root = filepath.Join(home, ".pyenv")
+		root = filepath.Join(home, m.dir)
 	}
 	versionsDir := filepath.Join(root, "versions")
 	installed := subdirs(versionsDir)
@@ -223,15 +245,15 @@ func pyenvVersions(ctx context.Context, home string) []Item {
 		return nil
 	}
 
-	keep := map[string]bool{}
 	var selected string
-	if have("pyenv") {
-		selected, _ = run(ctx, 10*time.Second, "pyenv", "version-name")
+	if have(m.tool) {
+		selected, _ = run(ctx, 10*time.Second, m.tool, "version-name")
 	}
 	if selected == "" {
 		b, _ := os.ReadFile(filepath.Join(root, "version"))
 		selected = string(b)
 	}
+	keep := map[string]bool{}
 	for _, v := range strings.FieldsFunc(selected, func(r rune) bool { return r == ':' || r == '\n' || r == ' ' }) {
 		keep[strings.TrimSpace(v)] = true
 	}
@@ -242,7 +264,7 @@ func pyenvVersions(ctx context.Context, home string) []Item {
 	var items []Item
 	for _, v := range installed {
 		if !keep[v] {
-			items = append(items, runtimeItem("Python "+v+" (pyenv)", filepath.Join(versionsDir, v), nil))
+			items = append(items, runtimeItem(m.lang+" "+v+" ("+m.tool+")", filepath.Join(versionsDir, v), nil))
 		}
 	}
 	return items

@@ -12,10 +12,10 @@ import (
 )
 
 var goEnvValues = sync.OnceValue(func() map[string]string {
-	keys := []string{"GOPATH", "GOMODCACHE", "GOCACHE"}
+	keys := []string{"GOPATH", "GOMODCACHE", "GOCACHE", "GOROOT"}
 	vals := map[string]string{}
 	if have("go") {
-		if out, err := run(context.Background(), 15*time.Second, "go", "env", keys[0], keys[1], keys[2]); err == nil {
+		if out, err := run(context.Background(), 15*time.Second, "go", append([]string{"env"}, keys...)...); err == nil {
 			for i, line := range strings.Split(out, "\n") {
 				if i < len(keys) {
 					vals[keys[i]] = strings.TrimSpace(line)
@@ -128,6 +128,9 @@ func scanCaches(ctx context.Context, _ Options) ([]Item, error) {
 		{CatPkgCache, "Cabal packages", fixed(filepath.Join(home, ".cabal", "packages"))},
 		{CatPkgCache, "Composer cache", fixed(composerDefault)},
 		{CatPkgCache, "Deno cache", fixed(denoDefault)},
+		{CatPkgCache, "SDKMAN downloads", fixed(filepath.Join(sdkmanDir(home), "archives"), filepath.Join(sdkmanDir(home), "tmp"))},
+		{CatPkgCache, "asdf downloads", fixed(filepath.Join(asdfDir(home), "downloads"))},
+		{CatPkgCache, "Volta downloads", fixed(filepath.Join(voltaDir(home), "tools", "inventory"))},
 	}
 
 	var (
