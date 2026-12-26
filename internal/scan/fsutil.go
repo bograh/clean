@@ -192,9 +192,9 @@ func have(tool string) bool {
 	return err == nil
 }
 
-// parseHumanSize parses sizes as printed by Docker ("4.1kB", "1.2GB",
+// ParseHumanSize parses sizes as printed by Docker ("4.1kB", "1.2GB",
 // "439MB (100%)"). Docker uses decimal units. Returns -1 when unparseable.
-func parseHumanSize(s string) int64 {
+func ParseHumanSize(s string) int64 {
 	s = strings.TrimSpace(s)
 	if i := strings.IndexByte(s, ' '); i >= 0 {
 		s = s[:i]

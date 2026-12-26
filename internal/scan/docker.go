@@ -81,9 +81,9 @@ func scanDocker(ctx context.Context, _ Options) ([]Item, error) {
 		}
 		e, ok := byID[im.ID]
 		if !ok {
-			size := parseHumanSize(im.UniqueSize) // space actually freed
+			size := ParseHumanSize(im.UniqueSize) // space actually freed
 			if size < 0 {
-				size = parseHumanSize(im.Size)
+				size = ParseHumanSize(im.Size)
 			}
 			e = &img{size: size, created: im.CreatedSince}
 			byID[im.ID] = e
@@ -114,7 +114,7 @@ func scanDocker(ctx context.Context, _ Options) ([]Item, error) {
 		it := Item{
 			Label:  name + " (" + shortID(c.Image) + ")",
 			Detail: c.Status,
-			Size:   parseHumanSize(c.Size),
+			Size:   ParseHumanSize(c.Size),
 		}
 		switch c.State {
 		case "running", "restarting", "paused":
@@ -140,7 +140,7 @@ func scanDocker(ctx context.Context, _ Options) ([]Item, error) {
 			Category: CatDockerVolumes,
 			Label:    shortID(v.Name),
 			Detail:   detail,
-			Size:     parseHumanSize(v.Size),
+			Size:     ParseHumanSize(v.Size),
 			Warning:  "volume " + shortID(v.Name) + " data will be lost",
 			remove:   docker("volume", "rm", v.Name),
 		})
@@ -149,7 +149,7 @@ func scanDocker(ctx context.Context, _ Options) ([]Item, error) {
 	var cache int64
 	for _, b := range df.BuildCache {
 		if b.InUse != "true" {
-			if n := parseHumanSize(b.Size); n > 0 {
+			if n := ParseHumanSize(b.Size); n > 0 {
 				cache += n
 			}
 		}

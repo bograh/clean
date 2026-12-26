@@ -15,8 +15,8 @@ func TestParseHumanSize(t *testing.T) {
 		"13.06GB": 13.06e9, "N/A": -1, "": -1, "abc": -1, "1MiB": 1 << 20,
 	}
 	for in, want := range cases {
-		if got := parseHumanSize(in); got != want {
-			t.Errorf("parseHumanSize(%q) = %d, want %d", in, got, want)
+		if got := ParseHumanSize(in); got != want {
+			t.Errorf("ParseHumanSize(%q) = %d, want %d", in, got, want)
 		}
 	}
 }

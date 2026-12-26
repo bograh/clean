@@ -32,8 +32,35 @@ archives:
 checksum:
   name_template: checksums.txt
 
+release:
+  header: |
+    ## Install or update
+
+    Already on v0.1.7 or later? Press `u` in `clean` when it offers {{ .Tag }}, or run `clean --update`.
+
+    Otherwise, install with the script for your system:
+
+    ```sh
+    curl -fsSL https://raw.githubusercontent.com/bograh/clean/main/install.sh | sh
+    ```
+
+    ```powershell
+    irm https://raw.githubusercontent.com/bograh/clean/main/install.ps1 | iex
+    ```
+
+    Or with Go: `go install github.com/bograh/clean@{{ .Tag }}`
+
 changelog:
   sort: asc
+  groups:
+    - title: Features
+      regexp: '^.*?feat(\(.+\))??!?:.+$'
+      order: 0
+    - title: Fixes
+      regexp: '^.*?fix(\(.+\))??!?:.+$'
+      order: 1
+    - title: Other changes
+      order: 999
   filters:
     exclude:
       - "^docs:"
