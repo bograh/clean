@@ -11,7 +11,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -28,9 +27,6 @@ const repo = "bograh/clean"
 
 // baseURL is the GitHub site; tests point it at a local server.
 var baseURL = "https://github.com"
-
-// CheckInterval is how long a check result is reused before asking GitHub again.
-const CheckInterval = 24 * time.Hour
 
 var client = &http.Client{
 	Timeout: 60 * time.Second,
@@ -73,47 +69,15 @@ func Latest(ctx context.Context) (string, error) {
 	return tag, nil
 }
 
-type cache struct {
-	Checked time.Time `json:"checked"`
-	Latest  string    `json:"latest"`
-}
-
-func cachePath() (string, error) {
-	dir, err := os.UserCacheDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "clean", "update.json"), nil
-}
-
 // Check returns the latest release when it is newer than current, or "" when
-// current is up to date or isn't a release build. GitHub is asked at most
-// once per CheckInterval; in between the last answer is reused.
+// current is up to date or isn't a release build.
 func Check(ctx context.Context, current string) (string, error) {
 	if !IsRelease(current) {
 		return "", nil
 	}
-	latest := ""
-	path, perr := cachePath()
-	if perr == nil {
-		if data, err := os.ReadFile(path); err == nil {
-			var c cache
-			if json.Unmarshal(data, &c) == nil && time.Since(c.Checked) < CheckInterval && c.Checked.Before(time.Now().Add(time.Minute)) {
-				latest = c.Latest
-			}
-		}
-	}
-	if latest == "" {
-		var err error
-		if latest, err = Latest(ctx); err != nil {
-			return "", err
-		}
-		if perr == nil {
-			if data, err := json.Marshal(cache{Checked: time.Now(), Latest: latest}); err == nil {
-				_ = os.MkdirAll(filepath.Dir(path), 0o755)
-				_ = os.WriteFile(path, data, 0o644)
-			}
-		}
+	latest, err := Latest(ctx)
+	if err != nil {
+		return "", err
 	}
 	if Newer(latest, current) {
 		return latest, nil

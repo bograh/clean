@@ -151,10 +151,13 @@ type Model struct {
 	dockerNoteErr bool
 
 	// self-update
-	updateTag  string // newer release available, e.g. "v0.2.0"
-	updating   bool
-	updateNote string
-	updateErr  bool
+	updateChecking bool
+	updateCheckErr error
+	updateChecked  bool   // the check finished (successfully or not)
+	updateTag      string // newer release available, e.g. "v0.2.0"
+	updating       bool
+	updateNote     string
+	updateErr      bool
 }
 
 type failure struct {
@@ -181,20 +184,27 @@ func (m *Model) Init() tea.Cmd {
 }
 
 type (
-	updateCheckMsg struct{ tag string }
-	updateDoneMsg  struct{ err error }
+	updateCheckMsg struct {
+		tag string
+		err error
+	}
+	updateDoneMsg struct{ err error }
 )
 
 func (m *Model) checkUpdate() tea.Cmd {
 	if !m.cfg.CheckUpdates {
 		return nil
 	}
+	if !update.IsRelease(m.cfg.Version) {
+		return nil // dev build: nothing to compare against
+	}
+	m.updateChecking = true
 	ctx, current := m.ctx, m.cfg.Version
 	return func() tea.Msg {
-		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
-		tag, _ := update.Check(ctx, current) // offline or rate-limited: say nothing
-		return updateCheckMsg{tag}
+		tag, err := update.Check(ctx, current)
+		return updateCheckMsg{tag, err}
 	}
 }
 
@@ -332,7 +342,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.inspectWSL()
 
 	case updateCheckMsg:
-		m.updateTag = msg.tag
+		m.updateChecking, m.updateChecked = false, true
+		m.updateTag, m.updateCheckErr = msg.tag, msg.err
 		return m, nil
 
 	case updateDoneMsg:

@@ -108,6 +108,23 @@ func (m *Model) updateBanner() string {
 	return lipgloss.NewStyle().MaxWidth(m.width).Render(s) // one line, so the layout below doesn't move
 }
 
+// updateCheckLine shows the update check in the scanning list, like a scanner.
+func (m *Model) updateCheckLine() string {
+	switch {
+	case m.updateChecking:
+		return fmt.Sprintf(" %s updates %s", m.spinner.View(), dim.Render("checking GitHub for a newer release"))
+	case !m.updateChecked:
+		return ""
+	case m.updateCheckErr != nil:
+		line := fmt.Sprintf(" %s updates %s", dim.Render("–"), dim.Render("couldn't check: "+m.updateCheckErr.Error()))
+		return lipgloss.NewStyle().MaxWidth(m.width).Render(line) // network errors are long
+	case m.updateTag != "":
+		return fmt.Sprintf(" %s updates %s", warn.Render("↑"), warn.Render(m.updateTag+" is available · press u to update"))
+	default:
+		return fmt.Sprintf(" %s updates %s", good.Render("✓"), dim.Render("you have the latest version"))
+	}
+}
+
 func (m *Model) viewScanning() string {
 	var b strings.Builder
 	for _, s := range m.states {
@@ -127,6 +144,9 @@ func (m *Model) viewScanning() string {
 				dim.Render(fmt.Sprintf("%d items · %s", s.count, s.took.Round(100*time.Millisecond))))
 		}
 		b.WriteString("\n")
+	}
+	if line := m.updateCheckLine(); line != "" {
+		b.WriteString(line + "\n")
 	}
 	b.WriteString("\n" + dim.Render(" elapsed "+time.Since(m.started).Round(time.Second).String()+" · q quit"))
 	return b.String()

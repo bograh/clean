@@ -76,8 +76,6 @@ func fakeGitHub(t *testing.T, archiveName string, archive []byte, sum string) {
 
 func TestLatestAndCheck(t *testing.T) {
 	fakeGitHub(t, "x", nil, "")
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	t.Setenv("HOME", t.TempDir())
 
 	tag, err := Latest(context.Background())
 	if err != nil || tag != "v0.1.7" {

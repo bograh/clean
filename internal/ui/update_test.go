@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -36,5 +37,30 @@ func TestHeaderVersionAndUpdateBanner(t *testing.T) {
 	}
 	if lines := strings.Count(m.View().Content, "\n"); lines < 2 {
 		t.Fatal("view lost the header/banner lines")
+	}
+}
+
+func TestUpdateCheckLineWhileScanning(t *testing.T) {
+	m := New(Config{Version: "0.1.6", CheckUpdates: true})
+	if m.checkUpdate() == nil || !strings.Contains(m.updateCheckLine(), "checking") {
+		t.Fatalf("no check line while checking: %q", m.updateCheckLine())
+	}
+	m.Update(updateCheckMsg{})
+	if !strings.Contains(m.updateCheckLine(), "latest version") {
+		t.Fatalf("up to date line = %q", m.updateCheckLine())
+	}
+	m.Update(updateCheckMsg{tag: "v0.1.8"})
+	if !strings.Contains(m.updateCheckLine(), "v0.1.8 is available") {
+		t.Fatalf("available line = %q", m.updateCheckLine())
+	}
+	m.width = 30
+	m.Update(updateCheckMsg{err: errors.New(strings.Repeat("dial tcp: no route ", 10))})
+	if l := m.updateCheckLine(); !strings.Contains(l, "couldn't check") || lipgloss.Width(l) > 30 {
+		t.Fatalf("error line = %q", l)
+	}
+
+	dev := New(Config{Version: "dev", CheckUpdates: true})
+	if dev.checkUpdate() != nil || dev.updateCheckLine() != "" {
+		t.Fatal("dev build checked for updates")
 	}
 }
