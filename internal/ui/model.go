@@ -3,6 +3,7 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"time"
 
@@ -86,6 +87,7 @@ type (
 		e   *entry
 		err error
 	}
+	sudoMsg struct{ err error }
 )
 
 // Model is the root Bubble Tea model.
@@ -111,6 +113,9 @@ type Model struct {
 	groups []*group
 	cursor int
 	offset int
+
+	// confirming
+	sudoNote string // why system items were deselected, if they were
 
 	// deleting
 	delTotal int
@@ -221,6 +226,24 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.spaceAfter = m.measureSpace()
 			m.spaceNow = m.spaceAfter
 			return m, m.inspectWSL() // has the disk file shrunk? (only if sparse)
+		}
+		return m, nil
+
+	case sudoMsg:
+		if msg.err == nil && scan.SudoReady() {
+			return m, m.startDelete()
+		}
+		// No password: keep everything else, without the system items.
+		n := 0
+		for _, e := range m.selectedEntries() {
+			if e.item.NeedsSudo() {
+				e.selected = false
+				n++
+			}
+		}
+		m.sudoNote = fmt.Sprintf("sudo didn't get a password, so %d system %s deselected.", n, plural(n, "item was", "items were"))
+		if count, _ := m.selection(); count == 0 {
+			m.phase = phaseBrowse
 		}
 		return m, nil
 
@@ -347,8 +370,14 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case phaseConfirm:
 		switch key {
 		case "y", "Y":
+			m.sudoNote = ""
+			if !m.cfg.DryRun && m.sudoSelected() > 0 && !scan.SudoReady() {
+				// Hand the terminal to sudo to ask for the password.
+				return m, tea.ExecProcess(scan.SudoPrompt(), func(err error) tea.Msg { return sudoMsg{err} })
+			}
 			return m, m.startDelete()
 		case "n", "N", "esc", "q":
+			m.sudoNote = ""
 			m.phase = phaseBrowse
 		}
 
@@ -483,6 +512,24 @@ func (m *Model) clampScroll() {
 		m.offset = m.cursor - h + 1
 	}
 	m.offset = max(0, min(m.offset, n-h))
+}
+
+// sudoSelected counts the selected items that are deleted through sudo.
+func (m *Model) sudoSelected() int {
+	n := 0
+	for _, e := range m.selectedEntries() {
+		if e.item.NeedsSudo() {
+			n++
+		}
+	}
+	return n
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }
 
 func (m *Model) startDelete() tea.Cmd {

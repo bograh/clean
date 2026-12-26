@@ -288,6 +288,29 @@ func (m *Model) viewConfirm() string {
 			fmt.Fprintf(&b, "   %s %s\n", warn.Render("!"), w)
 		}
 	}
+	var cmds []string
+	for _, e := range m.selectedEntries() {
+		if e.item.Sudo != "" {
+			cmds = append(cmds, e.item.Sudo)
+		}
+	}
+	if len(cmds) > 0 {
+		b.WriteString("\n   " + bold.Render("Runs as root:") + "\n")
+		limit := max(1, m.height-chrome-len(m.groups)-len(warnings)-12)
+		for i, c := range cmds {
+			if i == limit {
+				fmt.Fprintf(&b, "     %s\n", dim.Render(fmt.Sprintf("…and %d more", len(cmds)-limit)))
+				break
+			}
+			fmt.Fprintf(&b, "     %s\n", dim.Render(c))
+		}
+		if m.sudoSelected() > 0 && !m.cfg.DryRun {
+			b.WriteString("   " + dim.Render("sudo may ask for your password first.") + "\n")
+		}
+	}
+	if m.sudoNote != "" {
+		fmt.Fprintf(&b, "\n   %s %s\n", warn.Render("!"), m.sudoNote)
+	}
 	b.WriteString("\n " + bold.Render("y") + " confirm · " + bold.Render("n") + " go back")
 	return b.String()
 }

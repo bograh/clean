@@ -12,6 +12,7 @@
 - **Finds other app caches:** every other folder in `~/.cache` (`~/Library/Caches` on macOS, `%TEMP%` on Windows).
 - **Finds Electron and browser caches:** the `Cache`, `Code Cache`, `GPUCache`, shader and service-worker caches that Slack, Discord, Teams, VS Code and other Electron apps (and Chromium browsers) keep next to their settings, in every profile and session. Cookies, logins, local storage and settings are left alone. Close the app first.
 - **Finds old editor extensions:** versions of VS Code, Cursor, Windsurf and VSCodium extensions (local and remote servers) that an update replaced, and extensions marked as uninstalled. The version listed in the editor's `extensions.json` is always kept.
+- **Cleans Linux system files (with sudo):** archived systemd journal logs (the active logs with recent entries are kept), the APT, DNF, Zypper or Pacman package download cache, and disabled snap revisions that snapd keeps for rollback. `clean` runs each system's own command as root, such as `sudo journalctl --vacuum-time=1s`, `sudo apt-get clean` or `sudo snap remove <name> --revision=<rev>`. The confirmation screen lists every command, and sudo asks for your password before anything is deleted. If you don't give it, only the system items are skipped.
 - **Empties the trash:** the Linux desktop trash, `~/.Trash` on macOS (your terminal needs Full Disk Access) and the Recycle Bin on Windows. It's marked `!` because the files can't be restored afterwards.
 - **Finds old runtime versions:** nvm, fnm and Volta Node versions; rustup toolchains; SDKMAN candidates (Java, Gradle, Maven, Kotlin...); asdf and mise installs; pyenv, rbenv, nodenv and goenv versions; and Go SDKs in `~/sdk` installed with `golang.org/dl`. Your default version, the version on your `PATH` and the active `GOROOT` are always kept. It also finds old VS Code and Cursor server builds that newer ones have replaced.
 - **Finds Xcode and Android leftovers:** DerivedData, device support files for old iOS/watchOS/tvOS versions, simulator caches, unavailable simulators, Android emulators and the Android tool cache.
@@ -45,6 +46,10 @@ Keys: `↑/↓` move · `space` select (on a group header: the whole group) · `
 
 The project search skips hidden folders, virtualenvs, `vendor/` and global cache locations. On WSL it also skips the Windows drives mounted under `/mnt`; pass a path such as `/mnt/c/...` to scan one.
 
+## Roadmap
+
+What `clean` doesn't clean yet is listed in [ROADMAP.md](ROADMAP.md).
+
 ## Releasing
 
 For maintainers: push a `v*` tag and GitHub Actions runs GoReleaser to build the binaries and publish a GitHub release.
@@ -72,6 +77,8 @@ Some scans use tools you may already have. `clean` skips a scan when its tool is
 | `git` | Finding git-ignored build folders |
 | Docker (running) | Docker images, containers, volumes and build cache |
 | `podman` | Podman images, containers and volumes |
+| `sudo` (Linux) | Cleaning system logs, package caches and snap revisions |
+| `journalctl`, `apt-get`/`dnf`/`zypper`/`pacman`, `snap` | Finding and cleaning what each of them owns |
 | `xcrun` (Xcode, macOS) | Finding and deleting unavailable simulators |
 | PowerShell on Windows (WSL only) | Measuring and shrinking the WSL disk |
 

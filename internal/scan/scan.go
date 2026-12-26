@@ -28,6 +28,7 @@ const (
 	CatEditorExt      Category = "editor_extensions"
 	CatMobile         Category = "mobile"
 	CatTrash          Category = "trash"
+	CatSystem         Category = "system"
 	CatDockerImages   Category = "docker_images"
 	CatDockerStopped  Category = "docker_stopped"
 	CatDockerRunning  Category = "docker_running"
@@ -59,6 +60,7 @@ var Categories = []CategoryInfo{
 	{ID: CatRuntimes, Title: "Old runtime versions", Desc: "Node, Rust, Java, Python, Ruby, Go... versions that aren't your default; old editor servers"},
 	{ID: CatEditorExt, Title: "Old editor extensions", Desc: "Old versions of VS Code, Cursor and Windsurf extensions that an update replaced"},
 	{ID: CatMobile, Title: "Xcode & Android", Desc: "DerivedData, old device support, simulator caches, Android emulators"},
+	{ID: CatSystem, Title: "System files (sudo)", Desc: "Archived system logs, package manager caches, disabled snap revisions; runs as root through sudo"},
 	{ID: CatTrash, Title: "Trash", Desc: "Files you already deleted; they can't be restored afterwards", Risky: true},
 	{ID: CatDockerImages, Title: "Docker images without containers", Desc: "Docker/Podman images no container (running or stopped) uses"},
 	{ID: CatDockerStopped, Title: "Docker stopped containers", Desc: "Exited or created containers"},
@@ -85,6 +87,7 @@ type Item struct {
 	Size     int64     // bytes; negative when unknown
 	ModTime  time.Time // last modification, zero when unknown
 	Warning  string    // shown in the confirmation step
+	Sudo     string    // the command run as root to delete it, if any
 
 	remove func(ctx context.Context) error
 }
@@ -139,6 +142,7 @@ func Scanners() []Scanner {
 		{Name: "app caches", Run: scanAppCaches},
 		{Name: "extensions", Run: scanEditorExtensions},
 		{Name: "trash", Run: scanTrash},
+		{Name: "system", Run: scanSystem},
 		{Name: "mobile", Run: scanMobile},
 		{Name: "docker", Run: scanDocker},
 		{Name: "podman", Run: scanPodman},
