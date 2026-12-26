@@ -52,6 +52,8 @@ func (m *Model) View() tea.View {
 		body = m.viewDone()
 	case phaseWSL:
 		body = m.viewWSL()
+	case phaseDockerVM:
+		body = m.viewDockerVM()
 	}
 	v := tea.NewView(m.header() + "\n" + m.updateBanner() + "\n" + body)
 	v.AltScreen = true
@@ -375,6 +377,7 @@ func (m *Model) viewDone() string {
 		b.WriteString("\n" + indent(warn.Width(max(30, m.width-4)).Render(note), " ") + "\n")
 		b.WriteString(" Press " + bold.Render("w") + " to give " + sizeSt.Render(scan.HumanSize(d.Reclaimable())) + " back to Windows.\n")
 	}
+	b.WriteString(m.dockerDoneNote())
 	if len(m.failures) > 0 {
 		fmt.Fprintf(&b, "\n %s\n", bad.Render(fmt.Sprintf("%d failed:", len(m.failures))))
 		limit := max(1, (m.height-chrome-6)/2) // two lines per failure
@@ -390,6 +393,9 @@ func (m *Model) viewDone() string {
 	help := " any key back to list · r rescan · q quit"
 	if m.wslWorthReclaiming() {
 		help = " w reclaim WSL disk ·" + help
+	}
+	if m.dockerWorthReclaiming() {
+		help = " v Docker Desktop disk ·" + help
 	}
 	b.WriteString("\n" + dim.Render(help))
 	return b.String()

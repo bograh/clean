@@ -10,6 +10,7 @@ import (
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/bograh/clean/internal/dockervm"
 	"github.com/bograh/clean/internal/scan"
 	"github.com/bograh/clean/internal/sysinfo"
 	"github.com/bograh/clean/internal/update"
@@ -35,6 +36,7 @@ const (
 	phaseDeleting
 	phaseDone
 	phaseWSL
+	phaseDockerVM
 )
 
 type entry struct {
@@ -139,6 +141,14 @@ type Model struct {
 	wslReturn  phase // phase to go back to from the WSL screen
 	wslNote    string
 	wslNoteErr bool
+
+	// Docker Desktop VM disk, inspected after Docker items are deleted
+	deletedDocker bool
+	dockerDisk    *dockervm.Disk
+	dockerErr     error
+	dockerLoading bool
+	dockerNote    string
+	dockerNoteErr bool
 
 	// self-update
 	updateTag  string // newer release available, e.g. "v0.2.0"
@@ -249,6 +259,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if msg.e.item.Size > 0 {
 				m.freed += msg.e.item.Size
 			}
+			if isDocker(msg.e.item.Category) && !m.cfg.DryRun {
+				m.deletedDocker = true
+			}
 			if m.cfg.DryRun {
 				msg.e.selected = false // nothing was deleted; keep it listed
 			} else {
@@ -259,7 +272,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.phase = phaseDone
 			m.spaceAfter = m.measureSpace()
 			m.spaceNow = m.spaceAfter
-			return m, m.inspectWSL() // has the disk file shrunk? (only if sparse)
+			cmds := []tea.Cmd{m.inspectWSL()} // has the disk file shrunk? (only if sparse)
+			if m.deletedDocker {
+				cmds = append(cmds, m.inspectDockerVM())
+			}
+			return m, tea.Batch(cmds...)
 		}
 		return m, nil
 
@@ -289,6 +306,22 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.wslDisk, m.wslErr = &msg.disk, nil
 		}
 		m.clampScroll() // the WSL hint line changes the list height
+		return m, nil
+
+	case dockerVMMsg:
+		m.dockerLoading = false
+		if msg.err != nil {
+			m.dockerDisk, m.dockerErr = nil, msg.err
+		} else {
+			m.dockerDisk, m.dockerErr = &msg.disk, nil
+		}
+		return m, nil
+
+	case dockerVMNoteMsg:
+		m.dockerNote, m.dockerNoteErr = msg.note, msg.err != nil
+		if msg.err != nil {
+			m.dockerNote = msg.err.Error()
+		}
 		return m, nil
 
 	case wslActionMsg:
@@ -438,6 +471,9 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case phaseWSL:
 		return m.wslKey(key)
 
+	case phaseDockerVM:
+		return m.dockerKey(key)
+
 	case phaseDone:
 		switch key {
 		case "q", "esc":
@@ -447,6 +483,14 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case "w":
 			if wsl.Available() {
 				return m, m.openWSL()
+			}
+			m.phase = phaseBrowse
+			m.clampScroll()
+		case "v":
+			if m.dockerWorthReclaiming() {
+				m.dockerNote = ""
+				m.phase = phaseDockerVM
+				return m, nil
 			}
 			m.phase = phaseBrowse
 			m.clampScroll()
@@ -593,6 +637,7 @@ func (m *Model) startDelete() tea.Cmd {
 	entries := m.selectedEntries()
 	m.phase = phaseDeleting
 	m.delTotal, m.delDone, m.freed, m.failures = len(entries), 0, 0, nil
+	m.deletedDocker, m.dockerDisk, m.dockerErr = false, nil, nil
 	m.spaceBefore, m.spaceAfter = m.measureSpace(), nil
 	if len(entries) == 0 {
 		m.phase = phaseDone

@@ -25,10 +25,6 @@ Linux system junk (journal logs, package caches and disabled snap revisions) is 
 - **macOS:** Time Machine local snapshots (`tmutil listlocalsnapshots /`, `tmutil deletelocalsnapshots`).
 - **Windows:** `C:\Windows.old` and the Windows Update download cache (`C:\Windows\SoftwareDistribution\Download`). These need an elevated (UAC) step, which works differently from sudo.
 
-## Give space back to the host
-
-- **Docker Desktop's VM disk:** the same problem as the WSL disk. Deleting images frees space inside the VM, but the disk file on Windows (`docker_data.vhdx`) or macOS (`Docker.raw`) doesn't shrink. `clean` could show the gap after deleting Docker items and explain how to compact the disk, as it already does for WSL.
-
 ## Not planned
 
 - **Large-file and duplicate finders:** they would turn `clean` into a general disk analyser (like ncdu) and lose the guarantee that what it lists is safe to delete.
@@ -39,4 +35,5 @@ Linux system junk (journal logs, package caches and disabled snap revisions) is 
 - **Recycle Bin:** files are deleted directly, so Explorer may show a full Recycle Bin icon until it refreshes.
 - **Open apps:** Electron caches are deleted without checking whether the app is running. Closing the app first is only advised in the group description.
 - **The sudo path is untested end to end:** the password prompt and the system commands haven't been run on a real machine yet.
+- **Docker Desktop disk is untested on a real machine:** the disk file paths, `docker system df` totals and the compact commands are covered by unit tests only.
 - **sudo note in the list:** when sudo gets no password and nothing else is selected, `clean` goes back to the list, which doesn't show why the system items were deselected.

@@ -28,6 +28,7 @@
   ```
 
   Press `c` instead to copy those commands. `clean --list` prints the same summary.
+- **Shows the space Docker Desktop keeps.** Deleting images and volumes frees space inside Docker Desktop's VM, but its disk file on the host (`docker_data.vhdx` on Windows, `Docker.raw` on macOS and Linux) doesn't shrink on its own. After you delete Docker items, if the file holds 1 GB or more beyond what Docker uses, `clean` says so. Press `v` to see the numbers and the commands that shrink it, and `c` to copy them. On macOS and Linux one command trims the VM's free space; on Windows you quit Docker Desktop, shut down WSL and compact the file with `diskpart` from an Administrator PowerShell.
 - **Previews safely:** `--dry-run` lets you go through every screen without deleting anything, and `--list` prints the results without opening the interface.
 
 ## Usage
