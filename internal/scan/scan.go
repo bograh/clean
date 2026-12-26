@@ -1,5 +1,6 @@
 // Package scan finds reclaimable developer artifacts: dependency folders,
-// build output, tool caches and unused Docker resources.
+// build output, tool caches, app caches, old editor extensions, the trash
+// and unused Docker resources.
 package scan
 
 import (
@@ -22,8 +23,11 @@ const (
 	CatGoCache        Category = "go_cache"
 	CatPkgCache       Category = "pkg_cache"
 	CatUserCache      Category = "user_cache"
+	CatAppCache       Category = "app_cache"
 	CatRuntimes       Category = "runtimes"
+	CatEditorExt      Category = "editor_extensions"
 	CatMobile         Category = "mobile"
+	CatTrash          Category = "trash"
 	CatDockerImages   Category = "docker_images"
 	CatDockerStopped  Category = "docker_stopped"
 	CatDockerRunning  Category = "docker_running"
@@ -51,8 +55,11 @@ var Categories = []CategoryInfo{
 	{ID: CatGoCache, Title: "Go caches", Desc: "Go build/test cache and module download cache"},
 	{ID: CatPkgCache, Title: "Package manager caches", Desc: "npm, yarn, pnpm, bun, pip, cargo, gradle, maven download caches"},
 	{ID: CatUserCache, Title: "Other app caches", Desc: "Everything else in your cache folder; apps rebuild it (close them first)"},
+	{ID: CatAppCache, Title: "Electron & browser caches", Desc: "Cache, Code Cache, GPUCache... of Slack, Discord, VS Code, Chrome and other Chromium apps; close them first"},
 	{ID: CatRuntimes, Title: "Old runtime versions", Desc: "Node, Rust, mise and pyenv versions that aren't your default; old editor servers"},
+	{ID: CatEditorExt, Title: "Old editor extensions", Desc: "Old versions of VS Code, Cursor and Windsurf extensions that an update replaced"},
 	{ID: CatMobile, Title: "Xcode & Android", Desc: "DerivedData, old device support, simulator caches, Android emulators"},
+	{ID: CatTrash, Title: "Trash", Desc: "Files you already deleted; they can't be restored afterwards", Risky: true},
 	{ID: CatDockerImages, Title: "Docker images without containers", Desc: "Docker/Podman images no container (running or stopped) uses"},
 	{ID: CatDockerStopped, Title: "Docker stopped containers", Desc: "Exited or created containers"},
 	{ID: CatDockerRunning, Title: "Docker running containers", Desc: "Will be stopped and removed", Risky: true},
@@ -129,6 +136,9 @@ func Scanners() []Scanner {
 		{Name: "projects", Run: scanProjects},
 		{Name: "caches", Run: scanCaches},
 		{Name: "runtimes", Run: scanRuntimes},
+		{Name: "app caches", Run: scanAppCaches},
+		{Name: "extensions", Run: scanEditorExtensions},
+		{Name: "trash", Run: scanTrash},
 		{Name: "mobile", Run: scanMobile},
 		{Name: "docker", Run: scanDocker},
 		{Name: "podman", Run: scanPodman},
